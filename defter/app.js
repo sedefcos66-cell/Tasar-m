@@ -943,116 +943,290 @@
   }, { passive: true });
 
   // ---------------------------------------------------------------------------
-  // Kar: defter açıkken beklendikçe kutuların üstünde kar birikir, dokununca dökülür
+  // Kar: defter açıkken beklendikçe gerçekçi kar yağar; taneler yazıların,
+  // kutuların ve düğmelerin üstüne konup birikir. Dokununca silkelenir,
+  // defteri kullanmaya devam edince yavaşça erir.
   // ---------------------------------------------------------------------------
-  var SNOW_SEL = '.card, .tab, .btn, .nav-btn, .today-btn, .stat, .mood, .lp-week-btn';
-  var SNOW_IDLE = 6; // saniye
-  var snowAmt = new WeakMap();
+  var SNOW_SEL = '.card, .tab, .btn, .nav-btn, .today-btn, .stat, .mood, .lp-week-btn, .item, textarea, input[type=text], .bow, .cherry, .day-chip, .chip, .seg, .switch, .cat';
+  var SNOW_ROOTS = '.topbar, .pager, #book, #leftPage';
+  var SNOW_IDLE = 3; // saniye
+  var COL = 2;       // birikme haritasında bir sütunun genişliği (px)
   var lastActive = Date.now();
+  var snowCv = null, snowCtx = null, pileCv = null, pileCtx = null, snowRaf = 0, dpr = 1;
+  var flakes = [], falling = [], surfaces = [], buckets = {}, surfKeys = new Map();
+  var pileDirty = false, lastPileDraw = 0, lastMeasure = 0, needMeasure = true, lastFrame = 0, windT = Math.random() * 1000;
+  var sprites = [];
+
   function snowOn() { return state.settings.snow !== false && !reduceMotion.matches; }
-  function snowAttach(root) {
-    if (!snowOn() || !root) return;
-    var list = root.matches && root.matches(SNOW_SEL) ? [root] : [];
-    root.querySelectorAll(SNOW_SEL).forEach(function (el) { list.push(el); });
-    list.forEach(function (el) {
-      if (el.querySelector(':scope > .snowcap')) return;
-      el.classList.add('snowy');
-      var c = document.createElement('span');
-      c.className = 'snowcap'; c.setAttribute('aria-hidden', 'true');
-      el.appendChild(c);
-    });
-  }
-  function snowClearAll() {
-    document.querySelectorAll('.snowy > .snowcap').forEach(function (c) { snowAmt.set(c.parentNode, 0); c.style.setProperty('--s', '0'); });
-  }
-  function snowTick() {
-    if (!snowOn() || document.hidden) return;
-    var idle = (Date.now() - lastActive) / 1000;
-    if (idle < SNOW_IDLE) return;
-    document.querySelectorAll('.snowy > .snowcap').forEach(function (c) {
-      var el = c.parentNode, a = snowAmt.get(el) || 0;
-      if (a >= 1) return;
-      if (!el.__snowRate) el.__snowRate = 0.014 + Math.random() * 0.012;
-      a = Math.min(1, a + el.__snowRate);
-      snowAmt.set(el, a);
-      c.style.setProperty('--s', a.toFixed(3));
-    });
-    startFlakes();
-  }
-  function shakeOff(el) {
-    var a = snowAmt.get(el) || 0;
-    if (a < 0.04) return;
-    var c = el.querySelector(':scope > .snowcap');
-    var r = c ? c.getBoundingClientRect() : el.getBoundingClientRect();
-    snowAmt.set(el, 0);
-    if (c) c.style.setProperty('--s', '0');
-    el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
-    setTimeout(function () { el.classList.remove('shake'); }, 450);
-    var n = 3 + Math.round(a * 9);
-    for (var i = 0; i < n; i++) {
-      var b = document.createElement('span');
-      b.className = 'snowbit';
-      b.style.left = (r.left + Math.random() * r.width) + 'px';
-      b.style.top = (r.top + Math.random() * Math.max(4, r.height)) + 'px';
-      b.style.setProperty('--dx', (Math.random() * 30 - 15) + 'px');
-      b.style.animationDelay = (Math.random() * 0.12) + 's';
-      document.body.appendChild(b);
-      setTimeout(function (x) { x.remove(); }.bind(null, b), 1000);
+
+  // Yumuşak kenarlı kar tanesi görüntüleri (bir kez çizilir)
+  function makeSprites() {
+    for (var i = 0; i < 6; i++) {
+      var r = 1.2 + i * 1.1, s = Math.ceil(r * 2 + 4), c = document.createElement('canvas');
+      c.width = c.height = s * 2;
+      var x = c.getContext('2d'), m = s;
+      var g = x.createRadialGradient(m, m, 0, m, m, r * 2);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.35, 'rgba(255,255,255,.95)');
+      g.addColorStop(0.7, 'rgba(240,245,252,.45)');
+      g.addColorStop(1, 'rgba(235,242,250,0)');
+      x.fillStyle = g; x.beginPath(); x.arc(m, m, r * 2, 0, 6.283); x.fill();
+      sprites.push({ c: c, h: m / 2 });
     }
+  }
+
+  function ensureCanvas() {
+    if (snowCv) return;
+    pileCv = document.createElement('canvas'); pileCv.className = 'snowpile'; pileCv.setAttribute('aria-hidden', 'true');
+    snowCv = document.createElement('canvas'); snowCv.className = 'snowfall'; snowCv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(pileCv); document.body.appendChild(snowCv);
+    pileCtx = pileCv.getContext('2d'); snowCtx = snowCv.getContext('2d');
+    makeSprites(); sizeSnow();
+  }
+  function sizeSnow() {
+    if (!snowCv) return;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    [snowCv, pileCv].forEach(function (c) { c.width = innerWidth * dpr; c.height = innerHeight * dpr; });
+    snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0); pileCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    needMeasure = true; pileDirty = true;
+  }
+  window.addEventListener('resize', sizeSnow);
+
+  // Karın konabileceği yüzeyler: yazı satırlarının ve kutuların üst kenarları
+  function visibleEl(el) {
+    if (el.closest('dialog:not([open]), [hidden], .cover:not(.opening)')) return false;
+    return !el.checkVisibility || el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+  }
+  function addSurface(list, key, x1, x2, y, kind, size) {
+    if (x2 - x1 < 6 || y < 4 || y > innerHeight + 4) return;
+    var n = Math.max(2, Math.round((x2 - x1) / COL));
+    var old = surfKeys.get(key), h;
+    if (old && Math.abs(old.n - n) <= 1) { h = old.h; if (old.n !== n) { h = new Float32Array(n); h.set(old.h.subarray(0, Math.min(n, old.n))); } }
+    else h = new Float32Array(n);
+    var max = kind === 'text' ? Math.max(3, Math.min(9, size * 0.34)) : Math.min(16, 7 + (x2 - x1) / 40);
+    list.push({ key: key, x1: x1, x2: x1 + n * COL, y: y, n: n, h: h, max: max, kind: kind });
+  }
+  function measureSurfaces() {
+    var list = [], seenEl = new Set();
+    var roots = document.querySelectorAll(SNOW_ROOTS);
+    roots.forEach(function (root) {
+      if (!visibleEl(root)) return;
+      // Kutular ve düğmeler
+      root.querySelectorAll(SNOW_SEL).forEach(function (el) {
+        if (seenEl.has(el) || !visibleEl(el)) return; seenEl.add(el);
+        var r = el.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight || r.width < 8) return;
+        var cs = getComputedStyle(el), rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, r.height / 2, 24);
+        addSurface(list, el, r.left + rad * 0.55, r.right - rad * 0.55, r.top + (rad > 14 ? 1.5 : 0.5), 'box', 0);
+      });
+      // Yazı satırları
+      var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: function (n) { return n.nodeValue.trim() && !n.parentElement.closest('script,style,textarea,.snowfall,.sr-only') ? 1 : 3; }
+      });
+      var t, count = 0;
+      while ((t = tw.nextNode()) && count < 400) {
+        var p = t.parentElement;
+        if (!visibleEl(p)) continue;
+        var fs = parseFloat(getComputedStyle(p).fontSize) || 16;
+        var range = document.createRange(); range.selectNodeContents(t);
+        var rects = range.getClientRects();
+        for (var i = 0; i < rects.length; i++) {
+          var q = rects[i];
+          if (q.bottom < 0 || q.top > innerHeight || q.width < 6) continue;
+          // satır kutusunun üstü değil, harflerin tepesi
+          var top = q.top + (q.height - fs) / 2 + fs * 0.1;
+          addSurface(list, t.__snowKeys ? t.__snowKeys[i] || (t.__snowKeys[i] = {}) : ((t.__snowKeys = [])[i] = {}), q.left + 1, q.right - 1, top, 'text', fs);
+          count++;
+        }
+      }
+    });
+    surfKeys = new Map();
+    buckets = {};
+    list.forEach(function (s) {
+      surfKeys.set(s.key, s);
+      var b = Math.floor(s.y / 8);
+      for (var j = b - 3; j <= b; j++) (buckets[j] = buckets[j] || []).push(s);
+    });
+    surfaces = list; pileDirty = true; needMeasure = false; lastMeasure = performance.now();
+  }
+
+  // Bir tanenin yüzeye konup konmadığına bakar
+  function tryLand(f, prevY) {
+    var list = buckets[Math.floor(f.y / 8)];
+    if (!list) return false;
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      if (f.x < s.x1 || f.x >= s.x2) continue;
+      var c = Math.floor((f.x - s.x1) / COL), top = s.y - s.h[c];
+      if (prevY > top || f.y < top) continue;
+      if (s.h[c] >= s.max) continue;            // dolu: kar kayıp düşer
+      if (Math.random() < 0.1) continue;        // bazı taneler kenardan seker
+      // kenarlarda kar tutunamaz
+      var edge = Math.min(c, s.n - 1 - c);
+      if (edge < 2 && Math.random() < 0.7) continue;
+      deposit(s, c, f.r * (s.kind === 'text' ? 0.9 : 1.15));
+      return true;
+    }
+    return false;
+  }
+  function deposit(s, c, amt) {
+    var spread = Math.max(1, Math.round(amt * 1.3));
+    for (var d = -spread; d <= spread; d++) {
+      var j = c + d; if (j < 0 || j >= s.n) continue;
+      s.h[j] = Math.min(s.max, s.h[j] + amt * (1 - Math.abs(d) / (spread + 1)));
+    }
+    // kar yığını gibi: dik yamaçlar yana akar
+    for (var pass = 0; pass < 2; pass++) {
+      for (var k = Math.max(1, c - spread - 3); k < Math.min(s.n - 1, c + spread + 3); k++) {
+        var a = s.h[k];
+        if (a - s.h[k - 1] > 1.6) { var m = (a - s.h[k - 1]) * 0.25; s.h[k] -= m; s.h[k - 1] += m; }
+        if (a - s.h[k + 1] > 1.6) { var m2 = (a - s.h[k + 1]) * 0.25; s.h[k] -= m2; s.h[k + 1] += m2; }
+      }
+    }
+    // uçlardaki sütunlar boşalır, yığın yuvarlak biter
+    s.h[0] *= 0.3; s.h[s.n - 1] *= 0.3;
+    pileDirty = true;
+  }
+
+  function drawPiles() {
+    pileCtx.clearRect(0, 0, innerWidth, innerHeight);
+    pileCtx.save();
+    pileCtx.shadowColor = 'rgba(70, 12, 28, .35)'; pileCtx.shadowBlur = 2.5; pileCtx.shadowOffsetY = 1;
+    for (var i = 0; i < surfaces.length; i++) {
+      var s = surfaces[i], any = false;
+      for (var c = 0; c < s.n; c++) if (s.h[c] > 0.35) { any = true; break; }
+      if (!any) continue;
+      var maxH = 0; for (var c2 = 0; c2 < s.n; c2++) if (s.h[c2] > maxH) maxH = s.h[c2];
+      var g = pileCtx.createLinearGradient(0, s.y - maxH, 0, s.y + 1);
+      g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.6, '#F6F8FC'); g.addColorStop(1, '#DCE4EF');
+      pileCtx.fillStyle = g;
+      pileCtx.beginPath(); pileCtx.moveTo(s.x1, s.y + 0.8);
+      var px = s.x1, py = s.y - s.h[0];
+      pileCtx.lineTo(px, py);
+      for (var c3 = 1; c3 < s.n; c3++) {
+        var x = s.x1 + c3 * COL + COL / 2, y = s.y - s.h[c3];
+        pileCtx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
+        px = x; py = y;
+      }
+      pileCtx.lineTo(s.x2, s.y - s.h[s.n - 1] * 0.5); pileCtx.lineTo(s.x2, s.y + 0.8);
+      pileCtx.closePath(); pileCtx.fill();
+    }
+    pileCtx.restore();
+    pileDirty = false;
+  }
+
+  function newFlake(top) {
+    // derinlik: 0 uzak (küçük, yavaş, soluk) – 1 yakın (büyük, hızlı)
+    var z = Math.pow(Math.random(), 1.6);
+    var r = 0.8 + z * 3.4 + Math.random() * 0.6;
+    return {
+      x: Math.random() * (innerWidth + 120) - 60, y: top ? -10 - Math.random() * 40 : Math.random() * innerHeight,
+      z: z, r: r, vy: 0.5 + z * 1.6 + Math.random() * 0.35,
+      ph: Math.random() * 6.283, sw: 0.4 + Math.random() * 1.1, sp: 0.008 + Math.random() * 0.02,
+      a: 0.35 + z * 0.6, spr: Math.min(5, Math.floor(r / 1.1))
+    };
+  }
+  function wind(t) {
+    return Math.sin(t * 0.00021) * 0.55 + Math.sin(t * 0.00067 + 1.3) * 0.3 + Math.max(0, Math.sin(t * 0.00013 + 4)) * 0.8 - 0.15;
+  }
+
+  function snowFrame(now) {
+    snowRaf = 0;
+    if (!snowCv) return;
+    var dt = Math.min(2.5, lastFrame ? (now - lastFrame) / 16.67 : 1); lastFrame = now;
+    var idle = (Date.now() - lastActive) / 1000;
+    var on = snowOn() && !document.hidden && idle >= SNOW_IDLE;
+    if (on && (needMeasure || now - lastMeasure > 1500)) measureSurfaces();
+    // yoğunluk yavaş yavaş artar
+    var area = innerWidth * innerHeight / (1280 * 800);
+    var target = on ? Math.round(Math.min(1, 0.35 + (idle - SNOW_IDLE) / 15) * 260 * Math.max(0.55, area)) : 0;
+    for (var nf = 0; nf < 3 && flakes.length < target; nf++) flakes.push(newFlake(true));
+    windT += dt * 16.67;
+    var w = wind(windT);
+    snowCtx.clearRect(0, 0, innerWidth, innerHeight);
+    for (var i = flakes.length - 1; i >= 0; i--) {
+      var f = flakes[i], prevY = f.y;
+      f.ph += f.sp * dt;
+      f.x += (w * (0.4 + f.z) + Math.sin(f.ph) * f.sw * 0.45) * dt;
+      f.y += f.vy * dt;
+      var gone = f.y > innerHeight + 10 || f.x < -80 || f.x > innerWidth + 80;
+      if (!gone && f.z > 0.35 && on && tryLand(f, prevY)) gone = true;
+      if (gone) { if (flakes.length > target) flakes.splice(i, 1); else flakes[i] = newFlake(true); continue; }
+      var sp = sprites[f.spr];
+      snowCtx.globalAlpha = on ? f.a : f.a * 0.6;
+      var s2 = f.r * 2.4;
+      snowCtx.drawImage(sp.c, f.x - s2, f.y - s2, s2 * 2, s2 * 2);
+    }
+    // silkelenen kar parçaları
+    for (var j = falling.length - 1; j >= 0; j--) {
+      var p = falling[j];
+      p.vy += 0.22 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0 || p.y > innerHeight + 10) { falling.splice(j, 1); continue; }
+      snowCtx.globalAlpha = Math.min(1, p.life / 20);
+      var s3 = p.r * 2.4;
+      snowCtx.drawImage(sprites[Math.min(5, Math.floor(p.r / 1.1))].c, p.x - s3, p.y - s3, s3 * 2, s3 * 2);
+    }
+    snowCtx.globalAlpha = 1;
+    // kullanırken kar yavaşça erir
+    if (!on && idle > 15) {
+      var melted = false;
+      surfaces.forEach(function (s) { for (var c = 0; c < s.n; c++) if (s.h[c] > 0) { s.h[c] = Math.max(0, s.h[c] - 0.004 * dt); melted = true; } });
+      if (melted && Math.random() < 0.1) pileDirty = true;
+    }
+    if (pileDirty && (now - lastPileDraw > 120 || !on)) { drawPiles(); lastPileDraw = now; }
+    snowCv.classList.toggle('on', !!(flakes.length || falling.length));
+    var hasPile = surfaces.some(function (s) { for (var c = 0; c < s.n; c++) if (s.h[c] > 0.05) return true; return false; });
+    if (flakes.length || falling.length || on || hasPile) snowRaf = requestAnimationFrame(snowFrame);
+    else lastFrame = 0;
+  }
+  function wakeSnow() {
+    if (!snowOn()) return;
+    ensureCanvas();
+    if (!snowRaf) snowRaf = requestAnimationFrame(snowFrame);
+  }
+  setInterval(function () {
+    if (snowOn() && !document.hidden && (Date.now() - lastActive) / 1000 >= SNOW_IDLE) wakeSnow();
+  }, 1000);
+
+  // Dokunulan yerin karı silkelenir
+  function shakeAt(target, x, y) {
+    if (!surfaces.length) return;
+    var el = target && target.closest ? (target.closest('.card, .lp-week-btn, .stat, .nav-btn, .today-btn, .btn') || target.closest(SNOW_SEL)) : null;
+    var box = el ? el.getBoundingClientRect() : { left: x - 70, right: x + 70, top: y - 60, bottom: y + 60 };
+    var any = false;
+    surfaces.forEach(function (s) {
+      if (s.x2 < box.left - 4 || s.x1 > box.right + 4 || s.y < box.top - 6 || s.y > box.bottom + 6) return;
+      for (var c = 0; c < s.n; c++) {
+        var hh = s.h[c];
+        if (hh > 0.6 && c % 2 === 0 && falling.length < 500) {
+          falling.push({ x: s.x1 + c * COL, y: s.y - hh / 2, vx: (Math.random() - 0.5) * 2.2, vy: -Math.random() * 2.2, r: Math.min(4, 0.8 + hh * 0.35), life: 40 + Math.random() * 30 });
+        }
+        if (hh > 0) any = true;
+        s.h[c] = 0;
+      }
+    });
+    if (!any) return;
+    pileDirty = true;
+    if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); setTimeout(function () { el.classList.remove('shake'); }, 450); }
+    wakeSnow();
+  }
+  function snowAttach() { needMeasure = true; }
+  function snowClearAll() {
+    surfaces.forEach(function (s) { s.h.fill(0); });
+    surfKeys = new Map(); flakes = []; falling = []; pileDirty = true;
+    if (pileCtx) pileCtx.clearRect(0, 0, innerWidth, innerHeight);
+    if (snowCtx) snowCtx.clearRect(0, 0, innerWidth, innerHeight);
   }
   function markActive() { lastActive = Date.now(); }
-  ['keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (ev) {
+  ['keydown', 'wheel', 'touchstart'].forEach(function (ev) {
     window.addEventListener(ev, markActive, { passive: true, capture: true });
   });
+  // Kaydırınca kar yerinde kalmaz: sayfadaki yeri yeniden ölçülür
+  window.addEventListener('scroll', function () { markActive(); needMeasure = true; if (snowCv && surfaces.length) { measureSurfaces(); drawPiles(); } }, { passive: true, capture: true });
   window.addEventListener('pointerdown', function (e) {
     markActive();
-    var el = e.target.closest && e.target.closest('.snowy');
-    while (el) { shakeOff(el); el = el.parentElement && el.parentElement.closest('.snowy'); }
+    shakeAt(e.target, e.clientX, e.clientY);
   }, { passive: true, capture: true });
-  setInterval(snowTick, 1000);
-
-  // Yağan kar taneleri (yalnızca beklerken)
-  var flakeCv = null, flakeCtx = null, flakes = [], flakeRaf = 0;
-  function newFlake(top) {
-    var w = window.innerWidth, h = window.innerHeight;
-    return { x: Math.random() * w, y: top ? -10 : Math.random() * h, r: 1.6 + Math.random() * 3, v: 0.35 + Math.random() * 0.9, p: Math.random() * 6.28, o: 0.55 + Math.random() * 0.4 };
-  }
-  function sizeCanvas() {
-    if (!flakeCv) return;
-    var d = Math.min(2, window.devicePixelRatio || 1);
-    flakeCv.width = window.innerWidth * d; flakeCv.height = window.innerHeight * d;
-    flakeCtx.setTransform(d, 0, 0, d, 0, 0);
-  }
-  window.addEventListener('resize', sizeCanvas);
-  function startFlakes() {
-    if (flakeRaf) return;
-    if (!flakeCv) {
-      flakeCv = document.createElement('canvas');
-      flakeCv.className = 'snowfall'; flakeCv.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(flakeCv);
-      flakeCtx = flakeCv.getContext('2d');
-      sizeCanvas();
-    }
-    flakeCv.classList.add('on');
-    flakeRaf = requestAnimationFrame(drawFlakes);
-  }
-  function drawFlakes() {
-    var idle = (Date.now() - lastActive) / 1000;
-    var on = idle >= SNOW_IDLE && snowOn() && !document.hidden;
-    var target = on ? Math.min(110, 30 + (idle - SNOW_IDLE) * 1.2) : 0;
-    while (flakes.length < target) flakes.push(newFlake(true));
-    var w = window.innerWidth, h = window.innerHeight;
-    flakeCtx.clearRect(0, 0, w, h);
-    for (var i = flakes.length - 1; i >= 0; i--) {
-      var f = flakes[i];
-      f.p += 0.012; f.y += f.v; f.x += Math.sin(f.p) * 0.35;
-      if (f.y > h + 6) { if (flakes.length > target) { flakes.splice(i, 1); continue; } flakes[i] = newFlake(true); continue; }
-      flakeCtx.globalAlpha = f.o;
-      flakeCtx.beginPath(); flakeCtx.arc(f.x, f.y, f.r, 0, 6.283); flakeCtx.fillStyle = '#fff'; flakeCtx.shadowColor = 'rgba(90,20,40,.55)'; flakeCtx.shadowBlur = 3; flakeCtx.fill();
-    }
-    if (!on && !flakes.length) { flakeRaf = 0; flakeCv.classList.remove('on'); return; }
-    flakeRaf = requestAnimationFrame(drawFlakes);
-  }
 
   // Kalp yağmuru: bir bölümün tüm maddeleri bitince
   function heartRain(color) {
