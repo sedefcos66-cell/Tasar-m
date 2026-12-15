@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Defterim · Bildirim anahtarı üret</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px 16px; background: #FAFAF7; color: #1E1E24; line-height: 1.5; font-size: 16px; }
+  h1 { font-size: 24px; }
+  button { min-height: 44px; padding: 0 18px; border-radius: 12px; border: none; background: #FF6B4A; color: #fff; font-size: 16px; cursor: pointer; }
+  label { display: block; font-weight: 600; margin-top: 16px; }
+  textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 14px; padding: 10px; border-radius: 10px; border: 1px solid #ddd; resize: vertical; }
+  .note { background: #FFF4D2; padding: 12px 14px; border-radius: 12px; }
+</style>
+</head>
+<body>
+  <h1>🔑 Bildirim anahtarlarını üret</h1>
+  <p class="note">Bu sayfa anahtarları <b>yalnızca senin tarayıcında</b> üretir; hiçbir yere gönderilmez. Bir kez üretip Vercel'e girmen yeterli. Sonra bu sayfayı kapatabilirsin.</p>
+  <button id="gen">Anahtarları üret</button>
+  <div id="out" hidden>
+    <label>VAPID_PUBLIC_KEY <textarea id="pub" rows="3" readonly></textarea></label>
+    <label>VAPID_PRIVATE_KEY (gizli, kimseyle paylaşma) <textarea id="priv" rows="2" readonly></textarea></label>
+    <label>CRON_SECRET (gizli) <textarea id="cron" rows="2" readonly></textarea></label>
+    <p>Bu üç değeri Vercel'de projenin <b>Settings → Environment Variables</b> bölümüne aynı adlarla ekle, sonra projeyi yeniden yayınla (Redeploy).</p>
+  </div>
+<script>
+  function b64url(buf) {
+    var s = btoa(String.fromCharCode.apply(null, new Uint8Array(buf)));
+    return s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  document.getElementById('gen').addEventListener('click', async function () {
+    var kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    var raw = await crypto.subtle.exportKey('raw', kp.publicKey);
+    var jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+    var rnd = crypto.getRandomValues(new Uint8Array(24));
+    document.getElementById('pub').value = b64url(raw);
+    document.getElementById('priv').value = jwk.d;
+    document.getElementById('cron').value = b64url(rnd);
+    document.getElementById('out').hidden = false;
+  });
+</script>
+</body>
+</html>
