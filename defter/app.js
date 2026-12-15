@@ -81,7 +81,7 @@
     SECTIONS.forEach(function (s) { sections[s.id] = { hidden: false, defaults: s.defaults.slice() }; });
     return {
       version: DATA_VERSION,
-      settings: { theme: 'auto', sections: sections, reminder: { enabled: false, inviteDismissed: false } },
+      settings: { theme: 'auto', snow: true, sections: sections, reminder: { enabled: false, inviteDismissed: false } },
       days: {}
     };
   }
@@ -615,6 +615,8 @@
 
   function afterRender(root) {
     root.querySelectorAll('textarea').forEach(autoGrow);
+    snowAttach(root);
+    if (root.classList.contains('enter')) setTimeout(function () { root.classList.remove('enter'); }, 1800);
     root.querySelectorAll('.sec, .day-footer > *, .stat, .motivation, .week-grid > .card, .copy-row').forEach(function (x, i) { x.style.setProperty('--i', i); });
   }
 
@@ -940,6 +942,118 @@
     });
   }, { passive: true });
 
+  // ---------------------------------------------------------------------------
+  // Kar: defter açıkken beklendikçe kutuların üstünde kar birikir, dokununca dökülür
+  // ---------------------------------------------------------------------------
+  var SNOW_SEL = '.card, .tab, .btn, .nav-btn, .today-btn, .stat, .mood, .lp-week-btn';
+  var SNOW_IDLE = 6; // saniye
+  var snowAmt = new WeakMap();
+  var lastActive = Date.now();
+  function snowOn() { return state.settings.snow !== false && !reduceMotion.matches; }
+  function snowAttach(root) {
+    if (!snowOn() || !root) return;
+    var list = root.matches && root.matches(SNOW_SEL) ? [root] : [];
+    root.querySelectorAll(SNOW_SEL).forEach(function (el) { list.push(el); });
+    list.forEach(function (el) {
+      if (el.querySelector(':scope > .snowcap')) return;
+      el.classList.add('snowy');
+      var c = document.createElement('span');
+      c.className = 'snowcap'; c.setAttribute('aria-hidden', 'true');
+      el.appendChild(c);
+    });
+  }
+  function snowClearAll() {
+    document.querySelectorAll('.snowy > .snowcap').forEach(function (c) { snowAmt.set(c.parentNode, 0); c.style.setProperty('--s', '0'); });
+  }
+  function snowTick() {
+    if (!snowOn() || document.hidden) return;
+    var idle = (Date.now() - lastActive) / 1000;
+    if (idle < SNOW_IDLE) return;
+    document.querySelectorAll('.snowy > .snowcap').forEach(function (c) {
+      var el = c.parentNode, a = snowAmt.get(el) || 0;
+      if (a >= 1) return;
+      if (!el.__snowRate) el.__snowRate = 0.014 + Math.random() * 0.012;
+      a = Math.min(1, a + el.__snowRate);
+      snowAmt.set(el, a);
+      c.style.setProperty('--s', a.toFixed(3));
+    });
+    startFlakes();
+  }
+  function shakeOff(el) {
+    var a = snowAmt.get(el) || 0;
+    if (a < 0.04) return;
+    var c = el.querySelector(':scope > .snowcap');
+    var r = c ? c.getBoundingClientRect() : el.getBoundingClientRect();
+    snowAmt.set(el, 0);
+    if (c) c.style.setProperty('--s', '0');
+    el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+    setTimeout(function () { el.classList.remove('shake'); }, 450);
+    var n = 3 + Math.round(a * 9);
+    for (var i = 0; i < n; i++) {
+      var b = document.createElement('span');
+      b.className = 'snowbit';
+      b.style.left = (r.left + Math.random() * r.width) + 'px';
+      b.style.top = (r.top + Math.random() * Math.max(4, r.height)) + 'px';
+      b.style.setProperty('--dx', (Math.random() * 30 - 15) + 'px');
+      b.style.animationDelay = (Math.random() * 0.12) + 's';
+      document.body.appendChild(b);
+      setTimeout(function (x) { x.remove(); }.bind(null, b), 1000);
+    }
+  }
+  function markActive() { lastActive = Date.now(); }
+  ['keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (ev) {
+    window.addEventListener(ev, markActive, { passive: true, capture: true });
+  });
+  window.addEventListener('pointerdown', function (e) {
+    markActive();
+    var el = e.target.closest && e.target.closest('.snowy');
+    while (el) { shakeOff(el); el = el.parentElement && el.parentElement.closest('.snowy'); }
+  }, { passive: true, capture: true });
+  setInterval(snowTick, 1000);
+
+  // Yağan kar taneleri (yalnızca beklerken)
+  var flakeCv = null, flakeCtx = null, flakes = [], flakeRaf = 0;
+  function newFlake(top) {
+    var w = window.innerWidth, h = window.innerHeight;
+    return { x: Math.random() * w, y: top ? -10 : Math.random() * h, r: 1.6 + Math.random() * 3, v: 0.35 + Math.random() * 0.9, p: Math.random() * 6.28, o: 0.55 + Math.random() * 0.4 };
+  }
+  function sizeCanvas() {
+    if (!flakeCv) return;
+    var d = Math.min(2, window.devicePixelRatio || 1);
+    flakeCv.width = window.innerWidth * d; flakeCv.height = window.innerHeight * d;
+    flakeCtx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  window.addEventListener('resize', sizeCanvas);
+  function startFlakes() {
+    if (flakeRaf) return;
+    if (!flakeCv) {
+      flakeCv = document.createElement('canvas');
+      flakeCv.className = 'snowfall'; flakeCv.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(flakeCv);
+      flakeCtx = flakeCv.getContext('2d');
+      sizeCanvas();
+    }
+    flakeCv.classList.add('on');
+    flakeRaf = requestAnimationFrame(drawFlakes);
+  }
+  function drawFlakes() {
+    var idle = (Date.now() - lastActive) / 1000;
+    var on = idle >= SNOW_IDLE && snowOn() && !document.hidden;
+    var target = on ? Math.min(110, 30 + (idle - SNOW_IDLE) * 1.2) : 0;
+    while (flakes.length < target) flakes.push(newFlake(true));
+    var w = window.innerWidth, h = window.innerHeight;
+    flakeCtx.clearRect(0, 0, w, h);
+    for (var i = flakes.length - 1; i >= 0; i--) {
+      var f = flakes[i];
+      f.p += 0.012; f.y += f.v; f.x += Math.sin(f.p) * 0.35;
+      if (f.y > h + 6) { if (flakes.length > target) { flakes.splice(i, 1); continue; } flakes[i] = newFlake(true); continue; }
+      flakeCtx.globalAlpha = f.o;
+      flakeCtx.beginPath(); flakeCtx.arc(f.x, f.y, f.r, 0, 6.283); flakeCtx.fillStyle = '#fff'; flakeCtx.shadowColor = 'rgba(90,20,40,.55)'; flakeCtx.shadowBlur = 3; flakeCtx.fill();
+    }
+    if (!on && !flakes.length) { flakeRaf = 0; flakeCv.classList.remove('on'); return; }
+    flakeRaf = requestAnimationFrame(drawFlakes);
+  }
+
   // Kalp yağmuru: bir bölümün tüm maddeleri bitince
   function heartRain(color) {
     if (reduceMotion.matches) return;
@@ -1042,6 +1156,9 @@
         return '<button role="radio" data-set="theme" data-val="' + o[0] + '" aria-checked="' + (st.theme === o[0]) + '">' + o[1] + '</button>';
       }).join('') + '</div></section>';
 
+    html += '<section class="set-group"><h3>Kış havası</h3>' +
+      '<label class="switch"><input type="checkbox" data-set="snow"' + (st.snow !== false ? ' checked' : '') + '><span class="track"></span><span>Beklerken kar yağsın</span></label>' +
+      '<p class="set-help">Defter açık dururken kutuların üstünde kar birikir; dokununca silkelenip dökülür.</p></section>';
     html += '<section class="set-group"><h3>Bölümler ve varsayılan listeler</h3>' +
       '<p class="set-help">Yeni günler bu listelerle açılır. Daha önce işaretleme yaptığın günler değişmez.</p>';
     SECTIONS.forEach(function (s) {
@@ -1124,7 +1241,11 @@
   settingsBody.addEventListener('change', function (e) {
     var t = e.target;
     var a = t.dataset.set;
-    if (a === 'visible') {
+    if (a === 'snow') {
+      state.settings.snow = t.checked; save();
+      if (t.checked) { snowAttach(book); document.querySelectorAll('.pager .nav-btn, .pager .today-btn').forEach(function (b) { snowAttach(b); }); }
+      else snowClearAll();
+    } else if (a === 'visible') {
       secCfg(t).hidden = !t.checked; save(); renderSettings();
     } else if (a === 'def-rename') {
       var v = t.value.trim();
@@ -1328,6 +1449,7 @@
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   render({ enter: true });
   openCover();
+  document.querySelectorAll('.pager .nav-btn, .pager .today-btn').forEach(function (b) { snowAttach(b); });
 
   // Test ve hata ayıklama için küçük bir kapı
   window.__defter = {
