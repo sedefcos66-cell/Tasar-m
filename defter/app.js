@@ -16,7 +16,15 @@
     logo: '<svg viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3Z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/><path d="M2 2l7.6 7.6"/><circle cx="11" cy="11" r="2"/></svg>',
     book: '<svg viewBox="0 0 24 24"><path d="M2 4.5h6a4 4 0 0 1 4 4V21a3 3 0 0 0-3-3H2Z"/><path d="M22 4.5h-6a4 4 0 0 0-4 4V21a3 3 0 0 1 3-3h7Z"/></svg>'
   };
-  var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10Z"/></svg>';
+  var BOW_SVG = '<svg class="deco bow" viewBox="0 0 120 84" aria-hidden="true"><path class="r1" d="M60 36C42 8 6 6 10 32c3 20 34 16 50 8Z"/><path class="r1" d="M60 36C78 8 114 6 110 32c-3 20-34 16-50 8Z"/><path class="r2" d="M55 42 37 82l11-4 10-34Z"/><path class="r2" d="M65 42l18 40-11-4-10-34Z"/><ellipse class="r2" cx="60" cy="39" rx="9" ry="10"/><path class="hl" d="M57 34C44 17 22 14 20 27c11-7 25-1 37 7Z"/><path class="hl" d="M63 34c13-17 35-20 37-7-11-7-25-1-37 7Z"/></svg>';
+  var CHERRY_SVG = '<svg class="deco cherry" viewBox="0 0 80 84" aria-hidden="true"><path d="M42 6C38 24 30 36 22 50M42 6c3 18 9 32 15 46" stroke="#5A3420" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M42 7c9-7 22-5 27 2-9 5-20 5-27-2Z" fill="#6E8B3D"/><circle cx="22" cy="62" r="16" fill="#8E1B2C"/><circle cx="57" cy="64" r="16" fill="#741425"/><circle cx="16" cy="56" r="4.5" fill="#fff" opacity=".5"/><circle cx="51" cy="58" r="4.5" fill="#fff" opacity=".5"/></svg>';
+  var FACES = {
+    hard: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><circle cx="11.5" cy="13" r="1.4" class="f"/><circle cx="20.5" cy="13" r="1.4" class="f"/><path d="M10.5 22.5c3-3.2 8-3.2 11 0"/></svg>',
+    normal: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><circle cx="11.5" cy="13" r="1.4" class="f"/><circle cx="20.5" cy="13" r="1.4" class="f"/><path d="M11 20.5h10"/></svg>',
+    good: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="M9.5 13.5c1-1.6 3-1.6 4 0M18.5 13.5c1-1.6 3-1.6 4 0"/><path d="M10 19c3 4.5 9 4.5 12 0"/></svg>'
+  };
+  var MOTTO = '<p class="motto">Sen yaparsın <span aria-hidden="true">♡</span></p>';
 
   var SECTIONS = [
     { id: 'english', name: 'İngilizce', color: 'var(--c-english)',
@@ -291,8 +299,8 @@
     var isEditing = !!editing[k + ':' + s.id];
     var done = items.filter(function (i) { return i.done; }).length;
     var html = '<section class="card sec" data-sec="' + s.id + '" style="--sec:' + s.color + '">' +
-      '<header class="sec-head"><span class="sec-icon">' + ICONS[s.id] + '</span><h2>' + s.name + '</h2>' +
-      '<span class="sec-count" aria-label="' + done + ' madde işaretli">' + (done ? done + ' ✓' : '') + '</span>' +
+      '<header class="sec-head"><span class="tab"><span class="sec-icon">' + ICONS[s.id] + '</span><h2>' + s.name + '</h2><span class="heart" aria-hidden="true">♡</span></span>' +
+      '<span class="sec-count" aria-label="' + done + ' madde işaretli">' + (done ? done + ' ♥' : '') + '</span>' +
       '<button class="edit-toggle" data-act="edit" aria-pressed="' + isEditing + '">' + (isEditing ? 'Bitti' : 'Düzenle') + '</button></header>' +
       '<ul class="items">' + items.map(function (it) { return renderItem(k, s.id, it, isEditing); }).join('') + '</ul>';
     if (!items.length && !isEditing) html += '<p class="empty-note">Liste boş. “Düzenle” ile madde ekleyebilirsin.</p>';
@@ -349,23 +357,23 @@
     var d = parseKey(k);
     var isToday = k === todayKey();
     var html = '<article class="page day-page" data-type="day" data-key="' + k + '">' +
-      '<header class="page-head"><h1 class="page-title">' + cap(fmtWeekday.format(d)) + '</h1>' +
+      BOW_SVG + '<header class="page-head"><h1 class="page-title">' + cap(fmtWeekday.format(d)) + '</h1>' +
       '<span class="page-sub">' + fmtLong.format(d) + '</span>' + (isToday ? '<span class="badge">Bugün</span>' : '') + '</header>';
     if (isToday) html += inviteHtml();
     var vis = visibleSections();
     html += '<div class="sections">' + vis.map(function (s) { return renderSection(k, day, s); }).join('') + '</div>';
     if (!vis.length) html += '<p class="empty-note">Tüm bölümler gizli. Ayarlar\'dan açabilirsin.</p>';
     html += '<section class="day-footer">' +
-      '<div class="card" style="--sec: var(--accent)"><h2 class="footer-title">Bugün nasıldı?</h2>' +
+      '<div class="card" style="--sec: var(--accent)"><h2 class="footer-title"><span class="tab">Bugün nasıldı? <span class="heart" aria-hidden="true">♡</span></span></h2>' +
       '<div class="moods" role="radiogroup" aria-label="Bugün nasıldı?">' +
       MOODS.map(function (m) {
         return '<button class="mood" role="radio" data-act="mood" data-mood="' + m.id + '" aria-checked="' + (day.mood === m.id) + '">' +
-          '<span aria-hidden="true">' + m.emoji + '</span>' + m.label + '</button>';
+          '<span class="face" aria-hidden="true">' + FACES[m.id] + '</span>' + m.label + '</button>';
       }).join('') + '</div>' +
       (day.mood === 'hard' ? gentleNote(k) : '') + '</div>' +
-      '<label class="card note" style="--sec: var(--accent)"><h2 class="footer-title">Not</h2>' +
+      '<label class="card note" style="--sec: var(--accent)"><h2 class="footer-title"><span class="tab">Not <span class="heart" aria-hidden="true">♡</span></span></h2>' +
       '<textarea data-field="note" rows="3" placeholder="Aklından geçenler, küçük bir sevinç, yarına not…">' + esc(day.note) + '</textarea></label>' +
-      '</section></article>';
+      '</section>' + CHERRY_SVG + MOTTO + '</article>';
     return html;
   }
 
@@ -476,11 +484,11 @@
 
     var s = streak();
     var html = '<article class="page week-page" data-type="week" data-key="' + mon + '">' +
-      '<header class="page-head"><h1 class="page-title">Haftalık özet</h1><span class="page-sub">' + weekRangeLabel(mon) + '</span></header>' +
+      BOW_SVG + '<header class="page-head"><h1 class="page-title">Haftalık özet</h1><span class="page-sub">' + weekRangeLabel(mon) + '</span></header>' +
       '<div class="week-hero">' +
       '<div class="stat"><b>' + st.total + '</b><span>madde</span></div>' +
       '<div class="stat"><b>' + st.active + '/7</b><span>gün</span></div>' +
-      '<div class="stat sun"><b>' + s + '</b><span>gün seri 🔥</span></div>' +
+      '<div class="stat sun"><b>' + s + '</b><span>gün seri ♥</span></div>' +
       '</div>' +
       '<div class="motivation">' + esc(motivation(st)) + '<span class="compare">' + esc(compareText(st)) + '</span></div>' +
       '<div class="week-grid" style="margin-top:14px">' +
@@ -501,8 +509,8 @@
       html += '<section class="card" style="--sec:var(--c-book)"><h3><span class="sec-icon">' + ICONS.book + '</span>Kitap</h3>' + bookText(st.book, true) + '</section>';
     }
     html += '</div>' +
-      '<div class="copy-row"><button class="btn primary" data-act="copy-summary" data-key="' + mon + '">📋 Özeti kopyala</button></div>' +
-      '</article>';
+      '<div class="copy-row"><button class="btn primary" data-act="copy-summary" data-key="' + mon + '">Özeti kopyala ♡</button></div>' +
+      CHERRY_SVG + MOTTO + '</article>';
     return html;
   }
 
@@ -592,7 +600,7 @@
 
   function updateChrome() {
     var s = streak();
-    document.getElementById('streak').textContent = s > 0 ? '🔥 ' + s + ' gün' : '';
+    document.getElementById('streak').textContent = s > 0 ? '♥ ' + s + ' gün' : '';
     var lbl = document.getElementById('pagerLabel');
     if (current.type === 'day') {
       var d = parseKey(current.key);
@@ -698,7 +706,7 @@
   function refreshSectionCount(secEl, day, sid) {
     var done = sectionItems(day, sid).filter(function (i) { return i.done; }).length;
     var c = secEl.querySelector('.sec-count');
-    c.textContent = done ? done + ' ✓' : '';
+    c.textContent = done ? done + ' ♥' : '';
     c.setAttribute('aria-label', done + ' madde işaretli');
   }
 
