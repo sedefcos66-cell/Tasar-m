@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Defterim · Günlük çalışma defteri</title>
+<meta name="description" content="İngilizce, iş başvurusu, logo tasarımı ve kitap okuma için sade, keyifli bir günlük çalışma defteri.">
+<meta name="theme-color" content="#F5E1E1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C0D12" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Defterim">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Lexend:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,600;1,400;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script>
+  // Tema seçimini sayfa çizilmeden önce uygula (yanıp sönmeyi önler)
+  try {
+    var s = JSON.parse(localStorage.getItem('calisma-defteri') || '{}');
+    var t = s && s.settings && s.settings.theme;
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="32" height="32">
+      <span>Defterim</span>
+    </div>
+    <div class="topbar-right">
+      <span class="streak" id="streak" title="Üst üste en az bir madde işaretlediğin gün sayısı"></span>
+      <button class="icon-btn" id="openSettings" aria-label="Ayarlar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="pager" aria-label="Sayfa gezinme">
+    <button class="nav-btn" id="prevBtn" aria-label="Önceki sayfa">‹</button>
+    <button class="today-btn" id="todayBtn" hidden>Bugüne dön</button>
+    <span class="pager-label" id="pagerLabel" aria-live="polite"></span>
+    <button class="nav-btn" id="nextBtn" aria-label="Sonraki sayfa">›</button>
+  </nav>
+
+  <main class="desk">
+    <div class="notebook">
+      <aside class="left-page" id="leftPage" aria-label="Haftaya bakış"></aside>
+      <div class="book-wrap">
+        <div class="rings" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="book" id="book" aria-live="polite"></div>
+        <div class="cover" id="cover" hidden>
+          <div class="cover-plate">
+            <span class="cover-title">Defterim</span>
+            <span class="cover-sub">günlük çalışma defteri</span>
+            <span class="cover-heart">♡</span>
+          </div>
+          <span class="cover-hint">Açmak için dokun</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="saved" id="saved" aria-hidden="true">Kaydedildi ✓</div>
+
+  <dialog class="sheet" id="settings" aria-labelledby="settingsTitle">
+    <div class="sheet-inner">
+      <header class="sheet-head">
+        <h2 id="settingsTitle">Ayarlar</h2>
+        <button class="icon-btn" id="closeSettings" aria-label="Ayarları kapat">✕</button>
+      </header>
+      <div id="settingsBody"></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="confirm">
+    <form method="dialog" class="modal-inner">
+      <p id="confirmText"></p>
+      <div class="modal-actions">
+        <button value="cancel" class="btn ghost">Vazgeç</button>
+        <button value="ok" class="btn primary" id="confirmOk">Tamam</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
