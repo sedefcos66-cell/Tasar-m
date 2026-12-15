@@ -48,7 +48,23 @@
     <button class="nav-btn" id="nextBtn" aria-label="Sonraki sayfa">›</button>
   </nav>
 
-  <main class="book" id="book" aria-live="polite"></main>
+  <main class="desk">
+    <div class="notebook">
+      <aside class="left-page" id="leftPage" aria-label="Haftaya bakış"></aside>
+      <div class="book-wrap">
+        <div class="rings" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="book" id="book" aria-live="polite"></div>
+        <div class="cover" id="cover" hidden>
+          <div class="cover-plate">
+            <span class="cover-title">Defterim</span>
+            <span class="cover-sub">günlük çalışma defteri</span>
+            <span class="cover-heart">♡</span>
+          </div>
+          <span class="cover-hint">Açmak için dokun</span>
+        </div>
+      </div>
+    </div>
+  </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <div class="saved" id="saved" aria-hidden="true">Kaydedildi ✓</div>

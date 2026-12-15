@@ -25,6 +25,7 @@
     good: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><path d="M9.5 13.5c1-1.6 3-1.6 4 0M18.5 13.5c1-1.6 3-1.6 4 0"/><path d="M10 19c3 4.5 9 4.5 12 0"/></svg>'
   };
   var MOTTO = '<p class="motto">Sen yaparsın <span aria-hidden="true">♡</span></p>';
+  var CAT = '<div class="cat-peek" aria-hidden="true"><svg class="cat" viewBox="0 0 200 104"><path class="cat-head" d="M18 104C16 70 22 44 34 14l30 30c22-8 50-8 72 0l30-30c12 30 18 56 16 90Z"/><path class="cat-ear" d="M38 30l18 18-14 4ZM162 30l-18 18 14 4Z"/><g class="cat-eyes"><g class="cat-eye"><circle cx="70" cy="78" r="17" class="ring"/><circle cx="70" cy="78" r="13" class="iris"/><g class="pupil"><circle cx="65" cy="73" r="4.2" class="hl"/><circle cx="74" cy="83" r="1.8" class="hl"/></g></g><g class="cat-eye"><circle cx="130" cy="78" r="17" class="ring"/><circle cx="130" cy="78" r="13" class="iris"/><g class="pupil"><circle cx="125" cy="73" r="4.2" class="hl"/><circle cx="134" cy="83" r="1.8" class="hl"/></g></g></g></svg></div>';
 
   var SECTIONS = [
     { id: 'english', name: 'İngilizce', color: 'var(--c-english)',
@@ -373,7 +374,7 @@
       (day.mood === 'hard' ? gentleNote(k) : '') + '</div>' +
       '<label class="card note" style="--sec: var(--accent)"><h2 class="footer-title"><span class="tab">Not <span class="heart" aria-hidden="true">♡</span></span></h2>' +
       '<textarea data-field="note" rows="3" placeholder="Aklından geçenler, küçük bir sevinç, yarına not…">' + esc(day.note) + '</textarea></label>' +
-      '</section>' + CHERRY_SVG + MOTTO + '</article>';
+      '</section>' + CHERRY_SVG + MOTTO + '' + CAT + '<span class="dogear" aria-hidden="true"></span></article>';
     return html;
   }
 
@@ -468,7 +469,7 @@
           var c = r.bySec[s.id]; if (!c) return '';
           return '<div class="bar-seg" style="height:' + (c / maxDay * 100) + '%;background:' + s.color + '" title="' + s.name + ': ' + c + '"></div>';
         }).join('');
-        return '<div class="bar-col"><span class="bar-num">' + (r.total || '') + '</span><div class="bar-stack">' + segs + '</div>' +
+        return '<div class="bar-col" style="--i:' + i + '"><span class="bar-num">' + (r.total || '') + '</span><div class="bar-stack">' + segs + '</div>' +
           '<span class="bar-day' + (r.key === tk ? ' is-today' : '') + '">' + DAY_SHORT[i] + '</span></div>';
       }).join('') + '</div>';
 
@@ -510,7 +511,7 @@
     }
     html += '</div>' +
       '<div class="copy-row"><button class="btn primary" data-act="copy-summary" data-key="' + mon + '">Özeti kopyala ♡</button></div>' +
-      CHERRY_SVG + MOTTO + '</article>';
+      CHERRY_SVG + MOTTO + '' + CAT + '<span class="dogear" aria-hidden="true"></span></article>';
     return html;
   }
 
@@ -609,14 +610,17 @@
       lbl.textContent = 'Haftalık özet';
     }
     document.getElementById('todayBtn').hidden = isTodayPage(current);
+    renderLeft();
   }
 
   function afterRender(root) {
     root.querySelectorAll('textarea').forEach(autoGrow);
+    root.querySelectorAll('.sec, .day-footer > *, .stat, .motivation, .week-grid > .card, .copy-row').forEach(function (x, i) { x.style.setProperty('--i', i); });
   }
 
-  function render() {
+  function render(opts) {
     var el = toEl(pageHtml(current));
+    if (opts && opts.enter && !reduceMotion.matches) el.classList.add('enter');
     book.innerHTML = '';
     book.appendChild(el);
     afterRender(el);
@@ -631,42 +635,76 @@
     if (focusSel) { var f = book.querySelector(focusSel); if (f) f.focus(); }
   }
 
+  function scrollTopIfNeeded() {
+    var top = book.getBoundingClientRect().top + window.scrollY - 70;
+    if (window.scrollY > top + 10) window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  }
+
+  // 3D sayfa çevirme: sayfa sol kenarından (defterin sırtından) döner.
+  // p = 0 başlangıç, p = 1 sayfa tamamen çevrildi.
+  function prepareTurn(target, dir) {
+    var oldEl = book.querySelector('.page');
+    var newEl = toEl(pageHtml(target));
+    newEl.classList.add('enter');
+    var bookTop = book.getBoundingClientRect().top + window.scrollY;
+    var mid = window.scrollY + window.innerHeight / 2 - bookTop;
+    book.style.perspectiveOrigin = '50% ' + Math.max(0, mid) + 'px';
+    var turning, under;
+    if (dir > 0) {
+      book.insertBefore(newEl, oldEl);
+      oldEl.classList.add('leaving', 'turning'); turning = oldEl; under = newEl;
+    } else {
+      book.appendChild(newEl);
+      oldEl.classList.add('leaving', 'under-page'); newEl.classList.add('turning'); turning = newEl; under = oldEl;
+    }
+    var gloss = document.createElement('span'); gloss.className = 'gloss'; turning.appendChild(gloss);
+    var shade = document.createElement('span'); shade.className = 'shade'; under.appendChild(shade);
+    afterRender(newEl);
+
+    function set(p) {
+      p = Math.max(0, Math.min(1, p));
+      var a = dir > 0 ? -180 * p : -180 * (1 - p);
+      var lift = Math.sin(Math.PI * (dir > 0 ? p : 1 - p));
+      turning.style.transform = 'rotateY(' + a.toFixed(2) + 'deg) translateZ(' + (lift * 18).toFixed(1) + 'px)';
+      turning.classList.toggle('backside', a < -90);
+      turning.style.setProperty('--curl', lift.toFixed(3));
+      under.style.setProperty('--shade', (0.32 * (dir > 0 ? 1 - p : p)).toFixed(3));
+    }
+    function clean(el) {
+      el.classList.remove('leaving', 'turning', 'under-page', 'backside');
+      el.style.transform = ''; el.style.removeProperty('--curl'); el.style.removeProperty('--shade');
+      el.querySelectorAll(':scope > .gloss, :scope > .shade').forEach(function (x) { x.remove(); });
+    }
+    function finish(commit, from, cb) {
+      var to = commit ? 1 : 0, t0 = performance.now();
+      var dur = Math.max(180, Math.abs(to - from) * 720);
+      function step(t) {
+        var k = Math.min(1, (t - t0) / dur);
+        var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        set(from + (to - from) * e);
+        if (k < 1) requestAnimationFrame(step);
+        else {
+          if (commit) { oldEl.remove(); clean(newEl); } else { newEl.remove(); clean(oldEl); }
+          book.style.perspectiveOrigin = '';
+          if (cb) cb(commit);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+    set(0);
+    return { set: set, finish: finish };
+  }
+
   function go(p, dir) {
     if (animating) return;
-    var oldEl = book.querySelector('.page');
-    current = p;
-    var newEl = toEl(pageHtml(p));
-    if (!oldEl || reduceMotion.matches || !dir) {
-      book.innerHTML = ''; book.appendChild(newEl); afterRender(newEl); updateChrome();
-      if (window.scrollY > 80) window.scrollTo(0, 0);
+    if (!book.querySelector('.page') || reduceMotion.matches || !dir) {
+      current = p; render({ enter: true }); scrollTopIfNeeded();
       return;
     }
     animating = true;
-    if (window.scrollY > 80) window.scrollTo(0, 0);
-    oldEl.classList.add('leaving');
-    if (dir > 0) {
-      // ileri: eski sayfa sola doğru çevrilir, yenisi altta belirir
-      newEl.classList.add('under');
-      book.insertBefore(newEl, oldEl);
-      oldEl.classList.add('flip-out');
-    } else {
-      // geri: yeni sayfa soldan çevrilerek gelir
-      oldEl.style.zIndex = 1;
-      oldEl.classList.add('under');
-      book.appendChild(newEl);
-      newEl.classList.add('flip-in');
-    }
-    afterRender(newEl);
-    updateChrome();
-    var done = false;
-    function finish() {
-      if (done) return; done = true;
-      if (oldEl.parentNode) oldEl.parentNode.removeChild(oldEl);
-      newEl.classList.remove('under', 'flip-in');
-      animating = false;
-    }
-    (dir > 0 ? oldEl : newEl).addEventListener('animationend', finish, { once: true });
-    setTimeout(finish, 900);
+    var t = prepareTurn(p, dir);
+    current = p; updateChrome();
+    t.finish(true, 0, function () { animating = false; scrollTopIfNeeded(); });
   }
 
   function goNext() { go(nextPage(current), 1); }
@@ -732,7 +770,11 @@
         li.classList.remove('pop'); void li.offsetWidth; li.classList.add('pop');
         sparkle(t);
         if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {}
-        if (before === 0 && k === todayKey()) toast('Bugünün ilk maddesi! ☀️', { sun: true, ms: 2200 });
+        var all = sectionItems(day, sid);
+        if (all.length && all.every(function (i) { return i.done; })) {
+          heartRain(SECTION_BY_ID[sid].color);
+          toast(SECTION_BY_ID[sid].name + ' bugün tamam! ♡', { sun: true, ms: 2400 });
+        } else if (before === 0 && k === todayKey()) toast('Bugünün ilk maddesi! ♡', { sun: true, ms: 2200 });
       }
       refreshSectionCount(secEl, day, sid);
       save(); updateChrome();
@@ -833,19 +875,143 @@
     else if (e.key === 'Home' || e.key.toLowerCase() === 't') { goToday(); }
   });
 
-  var touch = null;
-  book.addEventListener('touchstart', function (e) {
-    if (e.touches.length !== 1) { touch = null; return; }
-    touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  // Parmakla (telefonda her yerden) ya da fareyle (sayfa kenarından) sürükleyerek çevirme
+  var drag = null, suppressClick = false;
+  book.addEventListener('pointerdown', function (e) {
+    if (animating || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    var page = book.querySelector('.page'); if (!page) return;
+    var r = page.getBoundingClientRect(), zone = 0;
+    if (e.pointerType === 'mouse') {
+      if (e.clientX > r.right - 80) zone = 1; else if (e.clientX < r.left + 50) zone = -1; else return;
+      e.preventDefault();
+    }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, w: r.width, zone: zone, dir: 0, p: 0, lx: e.clientX, lt: performance.now(), v: 0 };
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.dir) {
+      if (Math.abs(dx) < 10) { if (Math.abs(dy) > 14) drag = null; return; }
+      if (Math.abs(dx) < Math.abs(dy) * 1.2) { drag = null; return; }
+      var dir = dx < 0 ? 1 : -1;
+      if (drag.zone && drag.zone !== dir) { drag = null; return; }
+      suppressClick = true;
+      if (reduceMotion.matches) { drag = null; go(dir > 0 ? nextPage(current) : prevPage(current), dir); return; }
+      drag.dir = dir; animating = true;
+      drag.target = dir > 0 ? nextPage(current) : prevPage(current);
+      drag.turn = prepareTurn(drag.target, dir);
+    }
+    drag.p = Math.max(0, Math.min(1, (drag.dir > 0 ? -dx : dx) / (drag.w * 0.85)));
+    var now = performance.now();
+    drag.v = (e.clientX - drag.lx) / Math.max(1, now - drag.lt); drag.lx = e.clientX; drag.lt = now;
+    drag.turn.set(drag.p);
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  function endDrag(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    var d = drag; drag = null;
+    if (!d.dir) { setTimeout(function () { suppressClick = false; }, 0); return; }
+    var fling = (d.dir > 0 ? -d.v : d.v) > 0.45;
+    d.turn.finish(d.p > 0.33 || fling, d.p, function (ok) {
+      animating = false;
+      if (ok) { current = d.target; updateChrome(); scrollTopIfNeeded(); }
+    });
+    setTimeout(function () { suppressClick = false; }, 60);
+  }
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  book.addEventListener('click', function (e) {
+    if (suppressClick) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+
+  // Kara kedinin gözleri parmağı / imleci izler
+  var eyeRaf = 0;
+  window.addEventListener('pointermove', function (e) {
+    if (reduceMotion.matches || eyeRaf) return;
+    eyeRaf = requestAnimationFrame(function () {
+      eyeRaf = 0;
+      document.querySelectorAll('.cat-eye').forEach(function (eye) {
+        var r = eye.getBoundingClientRect(); if (!r.width) return;
+        var dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+        var d = Math.max(1, Math.hypot(dx, dy)), k = Math.min(5, d / 40);
+        eye.querySelector('.pupil').setAttribute('transform', 'translate(' + (dx / d * k).toFixed(1) + ' ' + (dy / d * k).toFixed(1) + ')');
+      });
+    });
   }, { passive: true });
-  book.addEventListener('touchend', function (e) {
-    if (!touch) return;
-    var c = e.changedTouches[0];
-    var dx = c.clientX - touch.x, dy = c.clientY - touch.y, dt = Date.now() - touch.t;
-    touch = null;
-    if (dt > 800 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
-    if (dx < 0) goNext(); else goPrev();
-  }, { passive: true });
+
+  // Kalp yağmuru: bir bölümün tüm maddeleri bitince
+  function heartRain(color) {
+    if (reduceMotion.matches) return;
+    var box = document.createElement('div'); box.className = 'rain'; box.setAttribute('aria-hidden', 'true');
+    for (var i = 0; i < 26; i++) {
+      var h = document.createElement('span');
+      h.textContent = i % 4 === 0 ? '🍒' : '♥';
+      h.style.left = (Math.random() * 100) + '%';
+      h.style.fontSize = (14 + Math.random() * 18) + 'px';
+      h.style.color = i % 3 ? color : 'var(--sun)';
+      h.style.animationDelay = (Math.random() * 0.7) + 's';
+      h.style.animationDuration = (1.8 + Math.random() * 1.2) + 's';
+      h.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+      box.appendChild(h);
+    }
+    document.body.appendChild(box);
+    setTimeout(function () { box.remove(); }, 3600);
+  }
+
+  // Sol sayfa (geniş ekranda): haftaya bakış
+  var QUOTES = [
+    'Küçük adımlar da yol alır.', 'Bugün tek bir tik bile yeter.', 'Kendine nazik ol, devam et.',
+    'Her sayfa yeni bir başlangıç.', 'İlerleme, mükemmellikten güzeldir.', 'Bir kalıp, bir başvuru, bir sayfa: hepsi sayılır.',
+    'Yavaş ama düzenli, en güzel tempo.'
+  ];
+  function renderLeft() {
+    var lp = document.getElementById('leftPage');
+    if (!lp) return;
+    var mon = current.type === 'day' ? weekStart(current.key) : current.key;
+    var tk = todayKey(), s = streak();
+    var days = [];
+    for (var i = 0; i < 7; i++) days.push(addDays(mon, i));
+    lp.innerHTML = '<p class="lp-label">Bu hafta</p><p class="lp-range">' + weekRangeLabel(mon) + '</p>' +
+      '<div class="lp-week">' + days.map(function (k, i) {
+        var n = doneCount(k);
+        var cls = 'lp-day' + (current.type === 'day' && current.key === k ? ' is-current' : '') + (k === tk ? ' is-today' : '');
+        return '<button class="' + cls + '" data-go="' + k + '" aria-label="' + cap(fmtWeekday.format(parseKey(k))) + ', ' + n + ' madde"><span>' + DAY_SHORT[i] + '</span><b>' + parseKey(k).getDate() + '</b><i class="' + (n ? 'on' : '') + '">' + (n ? '♥' : '·') + '</i></button>';
+      }).join('') + '</div>' +
+      '<button class="lp-week-btn" data-go-week="' + mon + '">Haftalık özete bak ♡</button>' +
+      '<div class="lp-streak"><b>' + s + '</b><span>gün üst üste ♥</span></div>' +
+      '<p class="lp-quote">“' + QUOTES[parseKey(tk).getDate() % QUOTES.length] + '”</p>' +
+      CHERRY_SVG + MOTTO;
+  }
+  var leftEl = document.getElementById('leftPage');
+  if (leftEl) leftEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-go], [data-go-week]');
+    if (!b) return;
+    var target = b.dataset.go ? { type: 'day', key: b.dataset.go } : { type: 'week', key: b.dataset.goWeek };
+    if (target.type === current.type && target.key === current.key) return;
+    var cmpCur = current.type === 'day' ? current.key : addDays(current.key, 6) + 'z';
+    var cmpT = target.type === 'day' ? target.key : addDays(target.key, 6) + 'z';
+    go(target, cmpT > cmpCur ? 1 : -1);
+  });
+
+  // Kapak: açılışta defter kapağı 3D olarak açılır
+  function openCover() {
+    var cover = document.getElementById('cover');
+    if (!cover) return;
+    var seen = false;
+    try { seen = sessionStorage.getItem('defterim-kapak') === '1'; sessionStorage.setItem('defterim-kapak', '1'); } catch (e) {}
+    if (reduceMotion.matches || seen) { cover.remove(); return; }
+    cover.insertAdjacentHTML('beforeend', CAT);
+    cover.hidden = false;
+    var opened = false;
+    function open() {
+      if (opened) return; opened = true;
+      cover.classList.add('open');
+      setTimeout(function () { cover.remove(); }, 1300);
+    }
+    cover.addEventListener('click', open);
+    setTimeout(open, 1500);
+  }
 
   // Gün değişince (uygulama açık kalırsa) bugünü güncelle
   var lastToday = todayKey();
@@ -1160,7 +1326,8 @@
   // ---------------------------------------------------------------------------
   applyTheme();
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
-  render();
+  render({ enter: true });
+  openCover();
 
   // Test ve hata ayıklama için küçük bir kapı
   window.__defter = {
