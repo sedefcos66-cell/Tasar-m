@@ -949,7 +949,7 @@
   // ---------------------------------------------------------------------------
   var SNOW_SEL = '.card, .tab, .btn, .nav-btn, .today-btn, .stat, .mood, .lp-week-btn, .item, textarea, input[type=text], .bow, .cherry, .day-chip, .chip, .seg, .switch, .cat';
   var SNOW_ROOTS = '.topbar, .pager, #book, #leftPage';
-  var SNOW_IDLE = 6; // saniye
+  var SNOW_IDLE = 3; // saniye
   var COL = 2;       // birikme haritasında bir sütunun genişliği (px)
   var lastActive = Date.now();
   var snowCv = null, snowCtx = null, pileCv = null, pileCtx = null, snowRaf = 0, dpr = 1;
@@ -1060,11 +1060,11 @@
       var c = Math.floor((f.x - s.x1) / COL), top = s.y - s.h[c];
       if (prevY > top || f.y < top) continue;
       if (s.h[c] >= s.max) continue;            // dolu: kar kayıp düşer
-      if (Math.random() < 0.18) continue;       // bazı taneler kenardan seker
+      if (Math.random() < 0.1) continue;        // bazı taneler kenardan seker
       // kenarlarda kar tutunamaz
       var edge = Math.min(c, s.n - 1 - c);
       if (edge < 2 && Math.random() < 0.7) continue;
-      deposit(s, c, f.r * (s.kind === 'text' ? 0.6 : 0.8));
+      deposit(s, c, f.r * (s.kind === 'text' ? 0.9 : 1.15));
       return true;
     }
     return false;
@@ -1121,7 +1121,7 @@
     var r = 0.8 + z * 3.4 + Math.random() * 0.6;
     return {
       x: Math.random() * (innerWidth + 120) - 60, y: top ? -10 - Math.random() * 40 : Math.random() * innerHeight,
-      z: z, r: r, vy: 0.25 + z * 0.95 + Math.random() * 0.2,
+      z: z, r: r, vy: 0.5 + z * 1.6 + Math.random() * 0.35,
       ph: Math.random() * 6.283, sw: 0.4 + Math.random() * 1.1, sp: 0.008 + Math.random() * 0.02,
       a: 0.35 + z * 0.6, spr: Math.min(5, Math.floor(r / 1.1))
     };
@@ -1139,8 +1139,8 @@
     if (on && (needMeasure || now - lastMeasure > 1500)) measureSurfaces();
     // yoğunluk yavaş yavaş artar
     var area = innerWidth * innerHeight / (1280 * 800);
-    var target = on ? Math.round(Math.min(1, 0.15 + (idle - SNOW_IDLE) / 50) * 170 * Math.max(0.55, area)) : 0;
-    if (flakes.length < target && Math.random() < 0.6) flakes.push(newFlake(true));
+    var target = on ? Math.round(Math.min(1, 0.35 + (idle - SNOW_IDLE) / 15) * 260 * Math.max(0.55, area)) : 0;
+    for (var nf = 0; nf < 3 && flakes.length < target; nf++) flakes.push(newFlake(true));
     windT += dt * 16.67;
     var w = wind(windT);
     snowCtx.clearRect(0, 0, innerWidth, innerHeight);
