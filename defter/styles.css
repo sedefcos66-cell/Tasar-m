@@ -749,31 +749,10 @@ body {
 .cover .cat-peek .cat { animation-delay: .1s; }
 
 /* ========== Kar ========== */
-.snowy { position: relative; }
-.snowcap {
-  position: absolute; left: 7%; right: 7%; top: 2px; z-index: 4; pointer-events: none;
-  height: calc(var(--s, 0) * 22px); transform: translateY(-100%);
-  opacity: min(1, calc(var(--s, 0) * 8));
-  border-radius: 999px 999px 4px 4px / 100% 100% 4px 4px;
-  background: linear-gradient(#FFFFFF, #EEF2F8);
-  box-shadow: inset 0 -3px 4px rgba(140, 160, 195, .55), 0 0 0 1px rgba(150, 170, 200, .55), 0 2px 5px rgba(60, 0, 15, .35);
-  transition: height 1.1s linear, opacity .6s;
-}
-.snowcap::before, .snowcap::after {
-  content: ""; position: absolute; bottom: 0; background: inherit; box-shadow: inherit;
-  border-radius: 999px 999px 0 0;
-}
-.snowcap::before { left: -6%; width: 34%; height: 72%; }
-.snowcap::after { right: -5%; width: 28%; height: 58%; }
-:is(.btn, .nav-btn, .today-btn, .mood, .tab, .lp-week-btn) > .snowcap { height: calc(var(--s, 0) * 12px); left: 12%; right: 12%; }
-.nav-btn > .snowcap { left: 18%; right: 18%; top: 4px; }
 .shake { animation: shake .42s ease !important; }
 @keyframes shake { 20% { transform: rotate(-1.4deg); } 40% { transform: rotate(1.4deg); } 60% { transform: rotate(-.9deg); } 80% { transform: rotate(.5deg); } }
-.snowbit {
-  position: fixed; width: 5px; height: 5px; border-radius: 50%; background: #fff; z-index: 95; pointer-events: none;
-  box-shadow: 0 0 0 1px rgba(150, 170, 200, .7), 0 1px 3px rgba(60,0,15,.4); animation: snowbit .75s ease-in forwards;
-}
-@keyframes snowbit { to { transform: translate(var(--dx), 70px) scale(.6); opacity: 0; } }
-.snowfall { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; opacity: 0; transition: opacity .9s; }
+.snowfall, .snowpile { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.snowpile { z-index: 58; }
+.snowfall { z-index: 60; opacity: 0; transition: opacity 1.2s; }
 .snowfall.on { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .snowcap, .snowfall, .snowbit { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .snowfall, .snowpile { display: none !important; } }
