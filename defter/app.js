@@ -13,7 +13,7 @@
   var ICONS = {
     english: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M9 10h6M9 14h4"/></svg>',
     jobs: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 12.5h18"/></svg>',
-    logo: '<svg viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3Z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5Z"/><path d="M2 2l7.6 7.6"/><circle cx="11" cy="11" r="2"/></svg>',
+    logo: '<svg viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>',
     book: '<svg viewBox="0 0 24 24"><path d="M2 4.5h6a4 4 0 0 1 4 4V21a3 3 0 0 0-3-3H2Z"/><path d="M22 4.5h-6a4 4 0 0 0-4 4V21a3 3 0 0 1 3-3h7Z"/></svg>'
   };
   var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10Z"/></svg>';
@@ -27,13 +27,15 @@
   var MOTTO = '<p class="motto">Sen yaparsın <span aria-hidden="true">♡</span></p>';
   var CAT = '<div class="cat-peek" aria-hidden="true"><svg class="cat" viewBox="0 0 200 104"><path class="cat-head" d="M18 104C16 70 22 44 34 14l30 30c22-8 50-8 72 0l30-30c12 30 18 56 16 90Z"/><path class="cat-ear" d="M38 30l18 18-14 4ZM162 30l-18 18 14 4Z"/><g class="cat-eyes"><g class="cat-eye"><circle cx="70" cy="78" r="17" class="ring"/><circle cx="70" cy="78" r="13" class="iris"/><g class="pupil"><circle cx="65" cy="73" r="4.2" class="hl"/><circle cx="74" cy="83" r="1.8" class="hl"/></g></g><g class="cat-eye"><circle cx="130" cy="78" r="17" class="ring"/><circle cx="130" cy="78" r="13" class="iris"/><g class="pupil"><circle cx="125" cy="73" r="4.2" class="hl"/><circle cx="134" cy="83" r="1.8" class="hl"/></g></g></g></svg></div>';
 
+  var OLD_LOGO_DEFAULTS = ['Bir ders/video izledim', 'Bir logo denemesi yaptım', 'İlham için logo inceledim', 'Portfolyoma ekledim'];
+  var META_DEFAULTS = ['Logo dersi/videosu izledim', 'Meta reklam dersi/videosu izledim', 'Reklam Yöneticisi\'nde pratik yaptım', 'Hedef kitle çalıştım', 'Reklam Kütüphanesi\'nde örnek inceledim', 'Reklam metni/görseli hazırladım'];
   var SECTIONS = [
     { id: 'english', name: 'İngilizce', color: 'var(--c-english)',
       defaults: ['Dinleme (video/podcast)', 'Shadowing', 'Kalıp defteri', 'Claude ile rol çalışması', 'Praktika', '1 dk ses kaydı'] },
     { id: 'jobs', name: 'İş başvurusu', color: 'var(--c-jobs)',
       defaults: ['İlanlara baktım', 'Başvuru yaptım', "CV'mi güncelledim", 'Ön yazı yazdım', 'Mülakat provası yaptım'] },
-    { id: 'logo', name: 'Logo öğrenme', color: 'var(--c-logo)',
-      defaults: ['Bir ders/video izledim', 'Bir logo denemesi yaptım', 'İlham için logo inceledim', 'Portfolyoma ekledim'] },
+    { id: 'logo', name: 'Meta reklamcılık', color: 'var(--c-logo)',
+      defaults: META_DEFAULTS },
     { id: 'book', name: 'Kitap okuma', color: 'var(--c-book)',
       defaults: ['Kitap okudum'] }
   ];
@@ -81,7 +83,7 @@
     SECTIONS.forEach(function (s) { sections[s.id] = { hidden: false, defaults: s.defaults.slice() }; });
     return {
       version: DATA_VERSION,
-      settings: { theme: 'auto', snow: true, sections: sections, reminder: { enabled: false, inviteDismissed: false } },
+      settings: { theme: 'auto', snow: true, metaAds: true, sections: sections, reminder: { enabled: false, inviteDismissed: false } },
       days: {}
     };
   }
@@ -108,6 +110,14 @@
         defaults: Array.isArray(cur.defaults) ? cur.defaults.filter(function (x) { return typeof x === 'string'; }) : s.defaults.slice()
       };
     });
+    // Sürüm 2: "Logo öğrenme" bölümü "Meta reklamcılık" oldu (kayıt anahtarı yine 'logo').
+    // Eski varsayılan logo maddeleri yeni listeyle değişir; senin eklediğin maddeler korunur.
+    if (!(data.settings && data.settings.metaAds)) {
+      var custom = (secs.logo.defaults || []).filter(function (x) { return OLD_LOGO_DEFAULTS.indexOf(x) < 0; });
+      secs.logo.defaults = META_DEFAULTS.slice().concat(custom.filter(function (x) { return META_DEFAULTS.indexOf(x) < 0; }));
+      secs.logo.hidden = false;
+      out.settings.metaAds = true;
+    }
     out.settings.sections = secs;
     out.settings.reminder = Object.assign({}, base.settings.reminder, (data.settings && data.settings.reminder) || {});
     if (['auto', 'light', 'dark'].indexOf(out.settings.theme) < 0) out.settings.theme = 'auto';
@@ -131,6 +141,12 @@
         })
       };
     });
+    // Hiç dokunulmamış eski logo listesi (hepsi boş ve aynı maddeler) yeni listeyle değişir.
+    var lg = day.sections.logo;
+    if (lg && lg.items.length && lg.items.every(function (it) { return !it.done && OLD_LOGO_DEFAULTS.indexOf(it.text) >= 0; }) &&
+        lg.items.length === OLD_LOGO_DEFAULTS.length) {
+      lg.items = META_DEFAULTS.map(function (t) { return { id: uid(), text: t, done: false }; });
+    }
     ['patterns', 'applications', 'bookTitle', 'bookPage', 'mood', 'note'].forEach(function (f) {
       if (day[f] == null) day[f] = '';
       day[f] = String(day[f]);
