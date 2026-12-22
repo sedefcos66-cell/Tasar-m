@@ -1,6 +1,6 @@
 /* Defterim service worker: çevrimdışı çalışma + akşam bildirimi */
-var CACHE = 'defterim-v2';
-var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
+var CACHE = 'defterim-v3';
+var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'img/gun-batimi.jpg', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
