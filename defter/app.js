@@ -19,7 +19,7 @@
   };
   var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10Z"/></svg>';
   var BOW_SVG = '<svg class="deco bow" viewBox="0 0 120 84" aria-hidden="true"><path class="r1" d="M60 36C42 8 6 6 10 32c3 20 34 16 50 8Z"/><path class="r1" d="M60 36C78 8 114 6 110 32c-3 20-34 16-50 8Z"/><path class="r2" d="M55 42 37 82l11-4 10-34Z"/><path class="r2" d="M65 42l18 40-11-4-10-34Z"/><ellipse class="r2" cx="60" cy="39" rx="9" ry="10"/><path class="hl" d="M57 34C44 17 22 14 20 27c11-7 25-1 37 7Z"/><path class="hl" d="M63 34c13-17 35-20 37-7-11-7-25-1-37 7Z"/></svg>';
-  var CHERRY_SVG = '<svg class="deco cherry" viewBox="0 0 80 84" aria-hidden="true"><path d="M42 6C38 24 30 36 22 50M42 6c3 18 9 32 15 46" stroke="#5A3420" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M42 7c9-7 22-5 27 2-9 5-20 5-27-2Z" fill="#6E8B3D"/><circle cx="22" cy="62" r="16" fill="#8E1B2C"/><circle cx="57" cy="64" r="16" fill="#741425"/><circle cx="16" cy="56" r="4.5" fill="#fff" opacity=".5"/><circle cx="51" cy="58" r="4.5" fill="#fff" opacity=".5"/></svg>';
+  var CHERRY_SVG = '<svg class="deco cherry" viewBox="0 0 80 84" aria-hidden="true"><path d="M42 6C38 24 30 36 22 50M42 6c3 18 9 32 15 46" stroke="#B98A74" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M42 7c9-7 22-5 27 2-9 5-20 5-27-2Z" fill="#A8D5B8"/><circle cx="22" cy="62" r="16" fill="#F49AB3"/><circle cx="57" cy="64" r="16" fill="#EC86A3"/><circle cx="16" cy="56" r="4.5" fill="#fff" opacity=".5"/><circle cx="51" cy="58" r="4.5" fill="#fff" opacity=".5"/></svg>';
   var FACES = {
     hard: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><circle cx="11.5" cy="13" r="1.4" class="f"/><circle cx="20.5" cy="13" r="1.4" class="f"/><path d="M10.5 22.5c3-3.2 8-3.2 11 0"/></svg>',
     normal: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><circle cx="11.5" cy="13" r="1.4" class="f"/><circle cx="20.5" cy="13" r="1.4" class="f"/><path d="M11 20.5h10"/></svg>',
@@ -96,7 +96,7 @@
     SECTIONS.forEach(function (s) { sections[s.id] = { hidden: !!s.retired, defaults: s.defaults.slice(), sat: s.sat.slice(), sun: s.sun.slice() }; });
     return {
       version: DATA_VERSION,
-      settings: { theme: 'auto', snow: true, metaAds: true, workLayout: true, sections: sections, reminder: { enabled: false, inviteDismissed: false } },
+      settings: { theme: 'light', snow: true, metaAds: true, workLayout: true, lightLook: true, sections: sections, reminder: { enabled: false, inviteDismissed: false } },
       days: {}
     };
   }
@@ -152,6 +152,11 @@
     out.settings.sections = secs;
     out.settings.reminder = Object.assign({}, base.settings.reminder, (data.settings && data.settings.reminder) || {});
     if (['auto', 'light', 'dark'].indexOf(out.settings.theme) < 0) out.settings.theme = 'auto';
+    // Sürüm 4: açık pastel görünüm. Telefon koyu moddayken de defter açık açılsın (Ayarlar'dan yine koyu seçilebilir).
+    if (!(data.settings && data.settings.lightLook)) {
+      if (out.settings.theme === 'auto') out.settings.theme = 'light';
+      out.settings.lightLook = true; migratedNow = true;
+    }
 
     Object.keys(out.days).forEach(function (k) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !out.days[k] || typeof out.days[k] !== 'object') { delete out.days[k]; return; }
@@ -279,7 +284,7 @@
     else delete document.documentElement.dataset.theme;
     var dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
-      m.setAttribute('content', dark ? '#2A1820' : '#FCE9EF');
+      m.setAttribute('content', dark ? '#3A2D36' : '#FFF6F9');
       m.removeAttribute('media');
     });
   }
