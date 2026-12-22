@@ -12,6 +12,7 @@
 
   var ICONS = {
     english: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M9 10h6M9 14h4"/></svg>',
+    work: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7.6" r=".9"/></svg>',
     jobs: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 12.5h18"/></svg>',
     logo: '<svg viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>',
     book: '<svg viewBox="0 0 24 24"><path d="M2 4.5h6a4 4 0 0 1 4 4V21a3 3 0 0 0-3-3H2Z"/><path d="M22 4.5h-6a4 4 0 0 0-4 4V21a3 3 0 0 1 3-3h7Z"/></svg>'
@@ -29,16 +30,28 @@
 
   var OLD_LOGO_DEFAULTS = ['Bir ders/video izledim', 'Bir logo denemesi yaptım', 'İlham için logo inceledim', 'Portfolyoma ekledim'];
   var META_DEFAULTS = ['Logo dersi/videosu izledim', 'Meta reklam dersi/videosu izledim', 'Reklam Yöneticisi\'nde pratik yaptım', 'Hedef kitle çalıştım', 'Reklam Kütüphanesi\'nde örnek inceledim', 'Reklam metni/görseli hazırladım'];
+  // Sürüm 3 (Aralık 2026): iş hayatına göre yeni düzen. Listeler hafta içi / cumartesi / pazar ayrı.
+  // İş başvurusu ve Meta reklamcılık bölümleri emekli: eski kayıtları silinmez, işaret olan günlerde görünür.
+  var OLD_ENGLISH_DEFAULTS = ['Dinleme (video/podcast)', 'Shadowing', 'Kalıp defteri', 'Claude ile rol çalışması', 'Praktika', '1 dk ses kaydı'];
+  var OLD_BOOK_DEFAULTS = ['Kitap okudum'];
   var SECTIONS = [
     { id: 'english', name: 'İngilizce', color: 'var(--c-english)',
-      defaults: ['Dinleme (video/podcast)', 'Shadowing', 'Kalıp defteri', 'Claude ile rol çalışması', 'Praktika', '1 dk ses kaydı'] },
-    { id: 'jobs', name: 'İş başvurusu', color: 'var(--c-jobs)',
-      defaults: ['İlanlara baktım', 'Başvuru yaptım', "CV'mi güncelledim", 'Ön yazı yazdım', 'Mülakat provası yaptım'] },
-    { id: 'logo', name: 'Meta reklamcılık', color: 'var(--c-logo)',
-      defaults: META_DEFAULTS },
+      defaults: ['Praktika dersi', 'Yolda dinleme (podcast)', '1 dk ses kaydı', 'Kalıp defterine 1 cümle'],
+      sat: ['Praktika dersi', 'Dinleme (video/podcast)', 'Shadowing', 'Kalıp defteri', '1 dk ses kaydı'],
+      sun: ['Praktika dersi', 'İngilizce dizi/film (altyazılı)', 'Shadowing', 'Claude ile rol çalışması', 'Kalıp defterini tekrar', '1 dk ses kaydı'] },
+    { id: 'work', name: 'Wilo Frekans', color: 'var(--c-work)',
+      defaults: ['Günün reels\'i', 'Gönderi/hikâye paylaştım', 'Yorum ve mesajlara cevap', 'Web sitesi güncelleme', 'İçerik planı', 'İstatistiklere baktım'],
+      sat: ['Günün reels\'i', 'Yorum ve mesajlara cevap', 'Haftalık içerik planı'],
+      sun: [] },
     { id: 'book', name: 'Kitap okuma', color: 'var(--c-book)',
-      defaults: ['Kitap okudum'] }
+      defaults: ['10 sayfa okudum'], sat: ['Kitap okudum'], sun: ['Uzun bir okuma yaptım'] },
+    { id: 'jobs', name: 'İş başvurusu', color: 'var(--c-jobs)', retired: true,
+      defaults: ['İlanlara baktım', 'Başvuru yaptım', "CV'mi güncelledim", 'Ön yazı yazdım', 'Mülakat provası yaptım'], sat: [], sun: [] },
+    { id: 'logo', name: 'Meta reklamcılık', color: 'var(--c-logo)', retired: true,
+      defaults: META_DEFAULTS, sat: [], sun: [] }
   ];
+  var KINDS = [['defaults', 'Hafta içi'], ['sat', 'Cumartesi'], ['sun', 'Pazar']];
+  function kindOf(k) { var w = dow(k); return w === 6 ? 'sun' : w === 5 ? 'sat' : 'defaults'; }
   var SECTION_BY_ID = {};
   SECTIONS.forEach(function (s) { SECTION_BY_ID[s.id] = s; });
 
@@ -80,10 +93,10 @@
 
   function freshState() {
     var sections = {};
-    SECTIONS.forEach(function (s) { sections[s.id] = { hidden: false, defaults: s.defaults.slice() }; });
+    SECTIONS.forEach(function (s) { sections[s.id] = { hidden: !!s.retired, defaults: s.defaults.slice(), sat: s.sat.slice(), sun: s.sun.slice() }; });
     return {
       version: DATA_VERSION,
-      settings: { theme: 'auto', snow: true, metaAds: true, sections: sections, reminder: { enabled: false, inviteDismissed: false } },
+      settings: { theme: 'auto', snow: true, metaAds: true, workLayout: true, sections: sections, reminder: { enabled: false, inviteDismissed: false } },
       days: {}
     };
   }
@@ -94,6 +107,7 @@
 
   // Eski ya da eksik kayıtları güncel yapıya getirir. Hiçbir veriyi silmez.
   // İleride veri yapısı değişirse buraya "if (data.version < 2) {...}" adımı eklenir.
+  var migratedNow = false; // bu açılışta yeni düzene geçildiyse kaydedilir
   function migrate(data) {
     if (!data || typeof data !== 'object') return freshState();
     var base = freshState();
@@ -105,9 +119,12 @@
     var secs = Object.assign({}, (data.settings && data.settings.sections) || {});
     SECTIONS.forEach(function (s) {
       var cur = secs[s.id] || {};
+      var strs = function (v, d) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string'; }) : d.slice(); };
       secs[s.id] = {
         hidden: !!cur.hidden,
-        defaults: Array.isArray(cur.defaults) ? cur.defaults.filter(function (x) { return typeof x === 'string'; }) : s.defaults.slice()
+        defaults: strs(cur.defaults, s.defaults),
+        sat: strs(cur.sat, s.sat),
+        sun: strs(cur.sun, s.sun)
       };
     });
     // Sürüm 2: "Logo öğrenme" bölümü "Meta reklamcılık" oldu (kayıt anahtarı yine 'logo').
@@ -118,6 +135,20 @@
       secs.logo.hidden = false;
       out.settings.metaAds = true;
     }
+    // Sürüm 3: yeni çalışma düzeni. Eski varsayılanlar yenileriyle değişir, senin eklediğin maddeler korunur.
+    var upgradeDays = false;
+    if (!(data.settings && data.settings.workLayout)) {
+      var keepCustom = function (list, olds, news) { return news.concat((list || []).filter(function (x) { return olds.indexOf(x) < 0 && news.indexOf(x) < 0; })); };
+      secs.english.defaults = keepCustom(secs.english.defaults, OLD_ENGLISH_DEFAULTS, SECTION_BY_ID.english.defaults);
+      secs.book.defaults = keepCustom(secs.book.defaults, OLD_BOOK_DEFAULTS, SECTION_BY_ID.book.defaults);
+      ['english', 'work', 'book'].forEach(function (id) {
+        secs[id].hidden = false;
+        secs[id].sat = SECTION_BY_ID[id].sat.slice(); secs[id].sun = SECTION_BY_ID[id].sun.slice();
+      });
+      secs.jobs.hidden = true; secs.logo.hidden = true;
+      out.settings.workLayout = true;
+      upgradeDays = true; migratedNow = true;
+    }
     out.settings.sections = secs;
     out.settings.reminder = Object.assign({}, base.settings.reminder, (data.settings && data.settings.reminder) || {});
     if (['auto', 'light', 'dark'].indexOf(out.settings.theme) < 0) out.settings.theme = 'auto';
@@ -125,6 +156,15 @@
     Object.keys(out.days).forEach(function (k) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !out.days[k] || typeof out.days[k] !== 'object') { delete out.days[k]; return; }
       out.days[k] = normalizeDay(out.days[k]);
+      // Bugün ve sonrası: hiç işaret konmamış sayfalar yeni listelerle açılır (not, ruh hali vb. kalır).
+      if (upgradeDays && k >= todayKey() && !Object.keys(out.days[k].sections).some(function (sid) {
+        return out.days[k].sections[sid].items.some(function (it) { return it.done; });
+      })) {
+        SECTIONS.forEach(function (s) {
+          if (s.retired) { delete out.days[k].sections[s.id]; return; }
+          out.days[k].sections[s.id] = { items: (secs[s.id][kindOf(k)] || []).map(function (t) { return { id: uid(), text: t, done: false }; }) };
+        });
+      }
     });
     return out;
   }
@@ -185,34 +225,40 @@
   function save() { clearTimeout(saveTimer); saveTimer = setTimeout(writeNow, 300); }
   window.addEventListener('pagehide', function () { if (saveTimer) writeNow(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden && saveTimer) writeNow(); });
+  if (migratedNow) { migratedNow = false; save(); }
 
   // Gün kayıtları: dokunulmamış günler kaydedilmez, varsayılan listelerle gösterilir.
   var virtualDays = {};
-  function buildDayFromDefaults() {
-    var day = emptyDay();
+  function buildDayFromDefaults(k) {
+    var day = emptyDay(), kind = kindOf(k);
     SECTIONS.forEach(function (s) {
-      day.sections[s.id] = { items: state.settings.sections[s.id].defaults.map(function (t) { return { id: uid(), text: t, done: false }; }) };
+      if (s.retired) return;
+      day.sections[s.id] = { items: (state.settings.sections[s.id][kind] || []).map(function (t) { return { id: uid(), text: t, done: false }; }) };
     });
     return day;
   }
   function peekDay(k) {
     if (state.days[k]) return state.days[k];
-    if (!virtualDays[k]) virtualDays[k] = buildDayFromDefaults();
+    if (!virtualDays[k]) virtualDays[k] = buildDayFromDefaults(k);
     return virtualDays[k];
   }
   function touchDay(k) {
     if (!state.days[k]) { state.days[k] = peekDay(k); delete virtualDays[k]; }
     var d = state.days[k];
-    SECTIONS.forEach(function (s) { if (!d.sections[s.id]) d.sections[s.id] = { items: [] }; });
+    SECTIONS.forEach(function (s) { if (!s.retired && !d.sections[s.id]) d.sections[s.id] = { items: [] }; });
     return d;
   }
   function sectionItems(day, sid) { return (day.sections[sid] && day.sections[sid].items) || []; }
-  function visibleSections() { return SECTIONS.filter(function (s) { return !state.settings.sections[s.id].hidden; }); }
+  function visibleSections() { return SECTIONS.filter(function (s) { return !s.retired && !state.settings.sections[s.id].hidden; }); }
+  // Emekli ya da gizli bir bölümde o gün işaret varsa, geçmiş kaybolmasın diye o bölüm de gösterilir.
+  function hasDone(k, sid) { var d = state.days[k]; return !!(d && d.sections[sid] && d.sections[sid].items.some(function (it) { return it.done; })); }
+  function sectionsForDay(k) { return SECTIONS.filter(function (s) { return visibleSections().indexOf(s) >= 0 || hasDone(k, s.id); }); }
+  function sectionsForDays(keys) { return SECTIONS.filter(function (s) { return visibleSections().indexOf(s) >= 0 || keys.some(function (k) { return hasDone(k, s.id); }); }); }
 
   function doneCount(k, sid) {
     var d = state.days[k];
     if (!d) return 0;
-    var secs = sid ? [sid] : visibleSections().map(function (s) { return s.id; });
+    var secs = sid ? [sid] : sectionsForDay(k).map(function (s) { return s.id; });
     return secs.reduce(function (n, id) { return n + sectionItems(d, id).filter(function (i) { return i.done; }).length; }, 0);
   }
 
@@ -298,6 +344,137 @@
   // ---------------------------------------------------------------------------
   // Günlük sayfa
   // ---------------------------------------------------------------------------
+  // Her yeni gün için düşünürlerden bir söz (tarihe göre sırayla döner)
+  var THINKERS = [
+    ['Yaşamak için acele et ve her günü ayrı bir hayat say.', 'Seneca'],
+    ['Zorluklar, insanın kim olduğunu gösterir.', 'Epiktetos'],
+    ['Bin millik yolculuk tek bir adımla başlar.', 'Lao Tzu'],
+    ['Ne kadar yavaş gittiğin önemli değil, yeter ki durma.', 'Konfüçyüs'],
+    ['Biz neyi tekrar tekrar yapıyorsak oyuz. Mükemmellik bir eylem değil, alışkanlıktır.', 'Will Durant (Aristoteles\'ten)'],
+    ['Hayatının mutluluğu, düşüncelerinin niteliğine bağlıdır.', 'Marcus Aurelius'],
+    ['Dün akıllıydım, dünyayı değiştirmek istedim. Bugün bilgeyim, kendimi değiştiriyorum.', 'Mevlana'],
+    ['Bilmek yetmez, uygulamak gerekir. İstemek yetmez, yapmak gerekir.', 'Goethe'],
+    ['Şans, hazırlığın fırsatla buluştuğu yerdir.', 'Seneca'],
+    ['Kendini bil.', 'Sokrates'],
+    ['Sorgulanmamış bir hayat yaşanmaya değmez.', 'Sokrates'],
+    ['Her şey değişir, hiçbir şey olduğu gibi kalmaz.', 'Herakleitos'],
+    ['Aynı nehirde iki kez yıkanılmaz.', 'Herakleitos'],
+    ['Eğitimin kökleri acı, meyveleri tatlıdır.', 'Aristoteles'],
+    ['Başlamak, işin yarısıdır.', 'Aristoteles'],
+    ['Engel olan şey, yolun kendisi olur.', 'Marcus Aurelius'],
+    ['Sabah kalktığında, yaşamanın ne değerli bir ayrıcalık olduğunu düşün.', 'Marcus Aurelius'],
+    ['İyi bir insanın nasıl olması gerektiğini tartışmayı bırak; öyle ol.', 'Marcus Aurelius'],
+    ['Bize zor gelen şeyler, cesaret edemediğimiz için zordur.', 'Seneca'],
+    ['Öğretirken öğreniriz.', 'Seneca'],
+    ['Nereye gideceğini bilmeyene hiçbir rüzgâr yardım etmez.', 'Seneca'],
+    ['Ne olursan ol, yine gel.', 'Mevlana'],
+    ['Yaran, ışığın sana girdiği yerdir.', 'Mevlana'],
+    ['Sabır acıdır, meyvesi tatlıdır.', 'Rousseau\'ya atfedilir'],
+    ['Hayatta en hakiki mürşit ilimdir.', 'Mustafa Kemal Atatürk'],
+    ['Bir dil, bir insan; iki dil, iki insan.', 'Türk atasözü'],
+    ['Dilimin sınırları, dünyamın sınırlarıdır.', 'Ludwig Wittgenstein'],
+    ['Okumak, zihin için ne ise egzersiz de beden için odur.', 'Joseph Addison'],
+    ['İyi kitaplar okumak, geçmiş yüzyılların en iyi insanlarıyla sohbet etmek gibidir.', 'Descartes'],
+    ['Düşünüyorum, öyleyse varım.', 'Descartes'],
+    ['Bir şeyi yapmanın en iyi yolu, onu yapmaya başlamaktır.', 'Walt Disney'],
+    ['Hayal gücü bilgiden daha önemlidir.', 'Albert Einstein'],
+    ['Hayat bisiklete binmek gibidir; dengeni korumak için hareket etmen gerekir.', 'Albert Einstein'],
+    ['Merakını hiç kaybetme.', 'Albert Einstein'],
+    ['Basitlik, en üst düzey inceliktir.', 'Leonardo da Vinci'],
+    ['Öğrenmek zihni asla yormaz.', 'Leonardo da Vinci'],
+    ['Bir insanın yapabileceğine inanması, yapabilmesinin yarısıdır.', 'Theodore Roosevelt'],
+    ['Elindekiyle, bulunduğun yerde, yapabileceğini yap.', 'Theodore Roosevelt'],
+    ['Başarı, her gün tekrarlanan küçük çabaların toplamıdır.', 'Robert Collier'],
+    ['Gelecek, bugün ne yaptığına bağlıdır.', 'Mahatma Gandhi'],
+    ['Yarın ölecekmiş gibi yaşa, sonsuza dek yaşayacakmış gibi öğren.', 'Mahatma Gandhi'],
+    ['Mutluluk; düşündüğün, söylediğin ve yaptığın şey uyum içinde olduğunda gelir.', 'Mahatma Gandhi'],
+    ['Karanlığa küfredeceğine bir mum yak.', 'Konfüçyüs'],
+    ['Sevdiğin işi seç, hayatında bir gün bile çalışmış olmazsın.', 'Konfüçyüs'],
+    ['Öğrenip düşünmemek boşunadır; düşünüp öğrenmemek tehlikelidir.', 'Konfüçyüs'],
+    ['Doğa acele etmez, yine de her şey zamanında olur.', 'Lao Tzu'],
+    ['Başkalarını bilen bilgedir; kendini bilen aydınlanmıştır.', 'Lao Tzu'],
+    ['Bugün yapabileceğini yarına bırakma.', 'Benjamin Franklin'],
+    ['Bilgiye yapılan yatırım en iyi faizi getirir.', 'Benjamin Franklin'],
+    ['Bana anlatırsan unuturum, öğretirsen hatırlarım, işin içine katarsan öğrenirim.', 'Benjamin Franklin\'e atfedilir'],
+    ['Yapabileceğin her şeyi yaparsan, kendini şaşırtırsın.', 'Thomas Edison'],
+    ['Başarısız olmadım; işe yaramayan on bin yol buldum.', 'Thomas Edison'],
+    ['Kendine güven, ne yapacağını bileceksin.', 'Goethe'],
+    ['Cesaretin içinde deha, güç ve büyü vardır.', 'Goethe'],
+    ['Her gün en azından küçük bir şarkı dinlemeli, güzel bir şiir okumalı.', 'Goethe'],
+    ['Seni öldürmeyen şey güçlendirir.', 'Friedrich Nietzsche'],
+    ['Yaşamak için bir nedeni olan, her nasıla katlanabilir.', 'Friedrich Nietzsche'],
+    ['İnsan, kendini yarattığı şeydir.', 'Jean-Paul Sartre'],
+    ['Kışın ortasında, içimde yenilmez bir yaz olduğunu keşfettim.', 'Albert Camus'],
+    ['Mutluluk, kendine yetenlerindir.', 'Aristoteles'],
+    ['Cesaret, korkunun yokluğu değil; ona rağmen ilerlemektir.', 'Nelson Mandela'],
+    ['Bir şey bitene kadar her zaman imkânsız görünür.', 'Nelson Mandela'],
+    ['Eğitim, dünyayı değiştirmek için kullanabileceğin en güçlü silahtır.', 'Nelson Mandela'],
+    ['Hayatta en önemli şey, ne olduğunu bilmektir.', 'Montaigne'],
+    ['Ruhun en büyük erdemi, kendini tanımasıdır.', 'Montaigne'],
+    ['Yavaş ilerleyen ama doğru yolda olan, acele edip sapandan daha önde gider.', 'Descartes'],
+    ['Kalbin, aklın bilmediği nedenleri vardır.', 'Blaise Pascal'],
+    ['Bilgi güçtür.', 'Francis Bacon'],
+    ['Bazı kitaplar tadılmak, bazıları yutulmak, birkaçı da çiğnenip sindirilmek içindir.', 'Francis Bacon'],
+    ['Okuma insanı dolgun, konuşma hazırcevap, yazma titiz yapar.', 'Francis Bacon'],
+    ['Zamanın yok değil; önceliklerin var.', 'Seneca\'dan uyarlama'],
+    ['Hayat kısa değil, biz onu kısaltıyoruz.', 'Seneca'],
+    ['Bir şeyi bugün yapmak, yarın yapmaktan her zaman kolaydır.', 'Seneca\'dan uyarlama'],
+    ['Özgürlük, kendi kendine hükmedebilmektir.', 'Epiktetos'],
+    ['Önemli olan başına gelenler değil, onlara verdiğin tepkidir.', 'Epiktetos'],
+    ['Bir şeyi iyi yapmak istiyorsan, önce kötü yapmaya razı ol.', 'Epiktetos\'tan uyarlama'],
+    ['Ne olursa olsun, kendine söz verdiğin işi bırakma.', 'Epiktetos'],
+    ['Her gün biraz, her gün yeniden.', 'Montaigne\'den uyarlama'],
+    ['Güzel bir sabah, güzel bir günün yarısıdır.', 'Türk atasözü'],
+    ['Damlaya damlaya göl olur.', 'Türk atasözü'],
+    ['Sabreden derviş muradına ermiş.', 'Türk atasözü'],
+    ['İlim ilim bilmektir, ilim kendin bilmektir.', 'Yunus Emre'],
+    ['Gelin tanış olalım, işi kolay kılalım.', 'Yunus Emre'],
+    ['Söz ola kese savaşı, söz ola kestire başı.', 'Yunus Emre'],
+    ['Her gün bir yerden göçmek ne iyi; her gün bir yere konmak ne güzel.', 'Mevlana'],
+    ['Dünle beraber gitti cancağızım, ne kadar söz varsa düne ait. Şimdi yeni şeyler söylemek lazım.', 'Mevlana'],
+    ['Kendini sev; çünkü bu yolculukta en uzun yol arkadaşın sensin.', 'Oscar Wilde\'dan uyarlama'],
+    ['Kendin ol; diğer herkes zaten alınmış.', 'Oscar Wilde'],
+    ['Deneyim, hatalarımıza verdiğimiz addır.', 'Oscar Wilde'],
+    ['Küçük işleri büyük bir sevgiyle yapabiliriz.', 'Rahibe Teresa'],
+    ['Dünyada görmek istediğin değişimin kendisi ol.', 'Mahatma Gandhi\'ye atfedilir'],
+    ['Bir kitap, cebinde taşıdığın bir bahçedir.', 'Çin atasözü'],
+    ['Ağaç dikmek için en iyi zaman yirmi yıl önceydi; ikinci en iyi zaman şimdi.', 'Çin atasözü'],
+    ['Öğrenmenin yaşı yoktur.', 'Seneca\'dan uyarlama'],
+    ['Ne düşünürsen o olursun.', 'Buda'],
+    ['Geçmişte yaşama, geleceği hayal etme; zihnini bu ana odakla.', 'Buda'],
+    ['Disiplin, hedeflerle başarı arasındaki köprüdür.', 'Jim Rohn'],
+    ['Motivasyon başlatır, alışkanlık devam ettirir.', 'Jim Ryun'],
+    ['Kusursuzluk değil, ilerleme.', 'Anonim'],
+    ['Yavaş da olsa ilerliyorsan, kazanıyorsun.', 'Anonim'],
+    ['Düşen kalkar; asıl önemli olan yeniden denemektir.', 'Konfüçyüs\'ten uyarlama'],
+    ['En büyük zafer hiç düşmemek değil, her düştüğünde kalkmaktır.', 'Konfüçyüs'],
+    ['İnsanın kendini yenmesi, zaferlerin en büyüğüdür.', 'Platon'],
+    ['Her şeyin başlangıcı, işin en önemli kısmıdır.', 'Platon'],
+    ['Düşünmek, ruhun kendi kendisiyle konuşmasıdır.', 'Platon'],
+    ['Her gün, hayatın en güzel günü olabilir.', 'Ralph Waldo Emerson'],
+    ['Her yapıtın ilk hali, bir düşünceydi.', 'Ralph Waldo Emerson\'dan uyarlama'],
+    ['Yapmaktan korktuğun şeyi yap.', 'Ralph Waldo Emerson'],
+    ['Hayallerine doğru güvenle ilerle.', 'Henry David Thoreau'],
+    ['Zenginlik, hayatı tam olarak yaşayabilmektir.', 'Henry David Thoreau'],
+    ['Hayat cesur olanlara cömerttir.', 'Vergilius\'tan uyarlama'],
+    ['Talih cesurlardan yanadır.', 'Vergilius'],
+    ['Su damlası taşı gücüyle değil, sürekliliğiyle deler.', 'Ovidius'],
+    ['Sabret ve dayan; bu acı bir gün sana yarar.', 'Ovidius'],
+    ['Gülümse; o bir şeyin başlangıcıdır.', 'Anonim'],
+    ['Bugün, dün hayal ettiğin yarındır.', 'Anonim'],
+    ['Bir gün değil, birinci gün.', 'Anonim'],
+    ['Merak, öğrenmenin fitilidir.', 'William Arthur Ward'],
+    ['Kötümser her fırsatta bir zorluk, iyimser her zorlukta bir fırsat görür.', 'Winston Churchill'],
+    ['Başarı son değildir, başarısızlık ölümcül değildir; önemli olan devam etme cesaretidir.', 'Winston Churchill\'e atfedilir']
+  ];
+  function dayNumber(k) { var d = parseKey(k); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }
+  function quoteFor(k) { var n = dayNumber(k); return THINKERS[((n * 37) % THINKERS.length + THINKERS.length) % THINKERS.length]; }
+  function quoteHtml(k) {
+    var q = quoteFor(k);
+    return '<figure class="quote"><span class="quote-mark" aria-hidden="true">“</span><blockquote>' + esc(q[0]) + '</blockquote>' +
+      '<figcaption>— ' + esc(q[1]) + '</figcaption></figure>';
+  }
+
   function renderItem(k, sid, it, isEditing) {
     if (isEditing) {
       return '<li class="item" data-id="' + it.id + '">' +
@@ -320,7 +497,9 @@
       '<span class="sec-count" aria-label="' + done + ' madde işaretli">' + (done ? done + ' ♥' : '') + '</span>' +
       '<button class="edit-toggle" data-act="edit" aria-pressed="' + isEditing + '">' + (isEditing ? 'Bitti' : 'Düzenle') + '</button></header>' +
       '<ul class="items">' + items.map(function (it) { return renderItem(k, s.id, it, isEditing); }).join('') + '</ul>';
-    if (!items.length && !isEditing) html += '<p class="empty-note">Liste boş. “Düzenle” ile madde ekleyebilirsin.</p>';
+    if (!items.length && !isEditing) html += s.id === 'work' && dow(k) === 6
+      ? '<p class="empty-note rest">Bugün izin günü 🌿 Dinlen, keyif yap.</p>'
+      : '<p class="empty-note">Liste boş. “Düzenle” ile madde ekleyebilirsin.</p>';
     if (isEditing) {
       html += '<form class="add-item" data-act="add"><input name="t" placeholder="Yeni madde ekle…" aria-label="Yeni madde" maxlength="120" enterkeyhint="done">' +
         '<button aria-label="Maddeyi ekle">+</button></form>';
@@ -375,9 +554,9 @@
     var isToday = k === todayKey();
     var html = '<article class="page day-page" data-type="day" data-key="' + k + '">' +
       BOW_SVG + '<header class="page-head"><h1 class="page-title">' + cap(fmtWeekday.format(d)) + '</h1>' +
-      '<span class="page-sub">' + fmtLong.format(d) + '</span>' + (isToday ? '<span class="badge">Bugün</span>' : '') + '</header>';
+      '<span class="page-sub">' + fmtLong.format(d) + '</span>' + (isToday ? '<span class="badge">Bugün</span>' : '') + '</header>' + quoteHtml(k);
     if (isToday) html += inviteHtml();
-    var vis = visibleSections();
+    var vis = sectionsForDay(k);
     html += '<div class="sections">' + vis.map(function (s) { return renderSection(k, day, s); }).join('') + '</div>';
     if (!vis.length) html += '<p class="empty-note">Tüm bölümler gizli. Ayarlar\'dan açabilirsin.</p>';
     html += '<section class="day-footer">' +
@@ -407,7 +586,7 @@
   function weekStats(mon) {
     var days = [];
     for (var i = 0; i < 7; i++) days.push(addDays(mon, i));
-    var vis = visibleSections();
+    var vis = sectionsForDays(days);
     var perSec = {};
     vis.forEach(function (s) { perSec[s.id] = { count: 0, days: days.map(function () { return 0; }) }; });
     var perDay = days.map(function (k, i) {
@@ -476,7 +655,7 @@
     var st = weekStats(mon);
     var maxDay = Math.max(1, Math.max.apply(null, st.perDay.map(function (r) { return r.total; })));
     var tk = todayKey();
-    var vis = visibleSections();
+    var vis = sectionsForDays(st.days);
 
     var chart = '<div class="chart" role="img" aria-label="Günlere göre işaretlenen madde sayısı: ' +
       st.perDay.map(function (r, i) { return DAY_SHORT[i] + ' ' + r.total; }).join(', ') + '">' +
@@ -517,7 +696,7 @@
         (st.patterns.length ? '<ul class="list-plain" lang="en">' + st.patterns.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>'
           : '<p class="empty-note">Bu hafta kalıp yazılmamış.</p>') + '</section>';
     }
-    if (!state.settings.sections.jobs.hidden) {
+    if (st.apps.length) {
       html += '<section class="card" style="--sec:var(--c-jobs)"><h3><span class="sec-icon">' + ICONS.jobs + '</span>Başvurduğum yerler · ' + st.apps.length + '</h3>' +
         (st.apps.length ? '<ul class="list-plain">' + st.apps.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>'
           : '<p class="empty-note">Bu hafta başvuru yazılmamış.</p>') + '</section>';
@@ -548,7 +727,7 @@
     out.push('Geçen haftayla: ' + compareText(st));
     out.push('');
     out.push('Bölümler:');
-    visibleSections().forEach(function (s) {
+    sectionsForDays(st.days).forEach(function (s) {
       var ps = st.perSec[s.id];
       var dn = ps.days.map(function (c, i) { return c ? DAY_SHORT[i] : null; }).filter(Boolean);
       out.push('- ' + s.name + ': ' + ps.count + ' madde' + (dn.length ? ' (' + dn.join(', ') + ')' : ''));
@@ -559,7 +738,7 @@
     var itemCounts = {};
     st.days.forEach(function (k) {
       var d = state.days[k]; if (!d) return;
-      visibleSections().forEach(function (s) {
+      sectionsForDays(st.days).forEach(function (s) {
         sectionItems(d, s.id).forEach(function (it) {
           if (!it.done) return;
           var key = s.name + ' › ' + it.text;
@@ -577,7 +756,7 @@
       out.push(''); out.push('Bu hafta öğrendiğim kalıplar:');
       st.patterns.forEach(function (p) { out.push('- ' + p); });
     }
-    if (!state.settings.sections.jobs.hidden && st.apps.length) {
+    if (st.apps.length) {
       out.push(''); out.push('Başvurduğum yerler (' + st.apps.length + '):');
       st.apps.forEach(function (p) { out.push('- ' + p); });
     }
@@ -1350,13 +1529,17 @@
       '<label class="switch"><input type="checkbox" data-set="snow"' + (st.snow !== false ? ' checked' : '') + '><span class="track"></span><span>Beklerken kar yağsın</span></label>' +
       '<p class="set-help">Defter açık dururken kutuların üstünde kar birikir; dokununca silkelenip dökülür.</p></section>';
     html += '<section class="set-group"><h3>Bölümler ve varsayılan listeler</h3>' +
-      '<p class="set-help">Yeni günler bu listelerle açılır. Daha önce işaretleme yaptığın günler değişmez.</p>';
+      '<p class="set-help">Yeni günler bu listelerle açılır. Hafta içi, cumartesi ve pazar için ayrı liste var. Daha önce işaretleme yaptığın günler değişmez.</p>' +
+      '<div class="seg kind-seg" role="radiogroup" aria-label="Hangi günün listesi">' + KINDS.map(function (o) {
+        return '<button role="radio" data-set="kind" data-val="' + o[0] + '" aria-checked="' + (setKind === o[0]) + '">' + o[1] + '</button>';
+      }).join('') + '</div>';
     SECTIONS.forEach(function (s) {
+      if (s.retired) return;
       var cfg = st.sections[s.id];
       html += '<div class="set-sec' + (cfg.hidden ? ' is-hidden' : '') + '" data-sec="' + s.id + '" style="--sec:' + s.color + '">' +
         '<div class="set-sec-head"><span class="sec-icon">' + ICONS[s.id] + '</span><strong>' + s.name + '</strong>' +
         '<label class="switch"><span class="visually-hidden">' + s.name + ' bölümünü göster</span><input type="checkbox" data-set="visible"' + (cfg.hidden ? '' : ' checked') + '><span class="track"></span></label></div>' +
-        '<ul class="set-defaults">' + cfg.defaults.map(function (t, i) {
+        '<ul class="set-defaults">' + cfg[setKind].map(function (t, i) {
           return '<li><input class="item-edit" data-set="def-rename" data-i="' + i + '" value="' + esc(t) + '" aria-label="Varsayılan madde" maxlength="120">' +
             '<button class="icon-btn del-btn" data-set="def-delete" data-i="' + i + '" aria-label="' + esc(t) + ' maddesini sil">✕</button></li>';
         }).join('') + '</ul>' +
@@ -1395,12 +1578,13 @@
     settingsBody.innerHTML = html;
   }
 
-  function openSettings() { reminderUi.status = ''; renderSettings(); settingsDlg.showModal(); }
+  function openSettings() { reminderUi.status = ''; setKind = kindOf(todayKey()); renderSettings(); settingsDlg.showModal(); }
   document.getElementById('openSettings').addEventListener('click', openSettings);
   document.getElementById('closeSettings').addEventListener('click', function () { settingsDlg.close(); });
   settingsDlg.addEventListener('click', function (e) { if (e.target === settingsDlg) settingsDlg.close(); });
   settingsDlg.addEventListener('close', function () { render(); });
 
+  var setKind = 'defaults';
   function secCfg(el) { virtualDays = {}; return state.settings.sections[el.closest('.set-sec').dataset.sec]; }
 
   settingsBody.addEventListener('click', function (e) {
@@ -1409,11 +1593,13 @@
     var a = t.dataset.set;
     if (a === 'theme') {
       state.settings.theme = t.dataset.val; applyTheme(); save(); renderSettings();
+    } else if (a === 'kind') {
+      setKind = t.dataset.val; renderSettings();
     } else if (a === 'def-delete') {
-      secCfg(t).defaults.splice(Number(t.dataset.i), 1); save(); renderSettings();
+      secCfg(t)[setKind].splice(Number(t.dataset.i), 1); save(); renderSettings();
     } else if (a === 'def-reset') {
       var sid = t.closest('.set-sec').dataset.sec;
-      secCfg(t).defaults = SECTION_BY_ID[sid].defaults.slice(); save(); renderSettings();
+      secCfg(t)[setKind] = SECTION_BY_ID[sid][setKind].slice(); save(); renderSettings();
       toast(SECTION_BY_ID[sid].name + ' listesi ilk haline döndü.');
     } else if (a === 'explain-yes') {
       reminderUi.explain = false; enableReminder();
@@ -1439,7 +1625,7 @@
       secCfg(t).hidden = !t.checked; save(); renderSettings();
     } else if (a === 'def-rename') {
       var v = t.value.trim();
-      if (v) { secCfg(t).defaults[Number(t.dataset.i)] = v; save(); } else renderSettings();
+      if (v) { secCfg(t)[setKind][Number(t.dataset.i)] = v; save(); } else renderSettings();
     } else if (a === 'reminder') {
       if (t.checked) { t.checked = false; reminderUi.explain = true; renderSettings(); }
       else disableReminder();
@@ -1458,7 +1644,7 @@
     if (!v) return;
     var sid = form.closest('.set-sec').dataset.sec;
     virtualDays = {};
-    state.settings.sections[sid].defaults.push(v); save(); renderSettings();
+    state.settings.sections[sid][setKind].push(v); save(); renderSettings();
     var ni = settingsBody.querySelector('.set-sec[data-sec="' + sid + '"] .add-item input');
     if (ni) ni.focus();
   });
