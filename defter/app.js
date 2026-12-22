@@ -279,7 +279,7 @@
     else delete document.documentElement.dataset.theme;
     var dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
-      m.setAttribute('content', dark ? '#15161C' : '#FAFAF7');
+      m.setAttribute('content', dark ? '#2A1820' : '#FCE9EF');
       m.removeAttribute('media');
     });
   }
@@ -539,11 +539,11 @@
     if (r.enabled || r.inviteDismissed) return '';
     var ios = isIOS() && !isStandalone();
     return '<div class="invite" id="invite"><span class="moon" aria-hidden="true">🌙</span><div>' +
-      '<strong>Akşam hatırlatıcısı ister misin?</strong>' +
+      '<strong>Bildirim ister misin?</strong>' +
       (ios
-        ? '<p>Her akşam 21:00\'de nazik bir “Bugün neler yaptın?” bildirimi gönderebilirim. iPhone\'da bunun için önce defteri ana ekrana eklemen gerekiyor (Paylaş → Ana Ekrana Ekle). Sonra defteri oradan açıp Ayarlar\'dan açabilirsin.</p>' +
+        ? '<p>Her öğlen 12:00\'de günün sözünü, akşam 21:00\'de de nazik bir “Bugün neler yaptın?” hatırlatıcısı gönderebilirim. iPhone\'da bunun için önce defteri ana ekrana eklemen gerekiyor (Paylaş → Ana Ekrana Ekle). Sonra defteri oradan açıp Ayarlar\'dan açabilirsin.</p>' +
           '<div class="invite-actions"><button class="btn primary" data-act="invite-ics">Takvimime ekle</button><button class="btn ghost" data-act="invite-no">Tamam</button></div>'
-        : '<p>Her akşam 21:00\'de nazik bir “Bugün neler yaptın?” bildirimi gönderebilirim. İstediğin zaman Ayarlar\'dan kapatabilirsin.</p>' +
+        : '<p>Her öğlen 12:00\'de günün sözünü, akşam 21:00\'de de nazik bir “Bugün neler yaptın?” hatırlatıcısı gönderebilirim. İstediğin zaman Ayarlar\'dan kapatabilirsin.</p>' +
           '<div class="invite-actions"><button class="btn primary" data-act="invite-yes">Aç</button><button class="btn ghost" data-act="invite-no">Şimdi değil</button></div>') +
       '</div></div>';
   }
@@ -1551,9 +1551,13 @@
 
     // Hatırlatıcı
     var r = st.reminder;
-    html += '<section class="set-group"><h3>Akşam hatırlatıcısı</h3>' +
+    html += '<section class="set-group"><h3>Bildirimler</h3>' +
       '<label class="switch"><input type="checkbox" data-set="reminder"' + (r.enabled ? ' checked' : '') + (reminderUi.busy ? ' disabled' : '') + '><span class="track"></span>' +
-      '<span>Her akşam 21:00\'de hatırlat</span></label>';
+      '<span>Telefonuma bildirim gönder</span></label>';
+    if (r.enabled) {
+      html += '<label class="switch sub-switch"><input type="checkbox" data-set="pref-quote"' + (r.quote !== false ? ' checked' : '') + (reminderUi.busy ? ' disabled' : '') + '><span class="track"></span><span>Öğlen 12:00 günün sözü ✨</span></label>' +
+        '<label class="switch sub-switch"><input type="checkbox" data-set="pref-evening"' + (r.evening !== false ? ' checked' : '') + (reminderUi.busy ? ' disabled' : '') + '><span class="track"></span><span>Akşam 21:00 hatırlatıcısı 🌙</span></label>';
+    }
     if (reminderUi.explain && !r.enabled) {
       var ios = isIOS() && !isStandalone();
       html += '<div class="explain">' + (ios
@@ -1626,6 +1630,8 @@
     } else if (a === 'def-rename') {
       var v = t.value.trim();
       if (v) { secCfg(t)[setKind][Number(t.dataset.i)] = v; save(); } else renderSettings();
+    } else if (a === 'pref-quote' || a === 'pref-evening') {
+      updatePrefs(a === 'pref-quote' ? 'quote' : 'evening', t.checked);
     } else if (a === 'reminder') {
       if (t.checked) { t.checked = false; reminderUi.explain = true; renderSettings(); }
       else disableReminder();
@@ -1771,15 +1777,34 @@
         return old || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(key) });
       });
     }).then(function (sub) {
-      return api('subscribe', { subscription: sub.toJSON() });
+      return api('subscribe', { subscription: sub.toJSON(), prefs: notifPrefs() });
     }).then(function () {
       state.settings.reminder.enabled = true; state.settings.reminder.inviteDismissed = true; save();
-      reminderUi.busy = false; setReminderStatus('Hazır! Her akşam 21:00\'de görüşürüz. 🌙');
-      toast('Akşam hatırlatıcısı açıldı. 🌙', { sun: true });
+      reminderUi.busy = false; setReminderStatus('Hazır! Öğlen 12:00\'de günün sözü, akşam 21:00\'de hatırlatıcı gelecek. ✨');
+      toast('Bildirimler açıldı. ✨', { sun: true });
     }).catch(function (err) {
       reminderUi.busy = false;
       setReminderStatus(err.message || 'Hatırlatıcı açılamadı.');
       toast('Hatırlatıcı açılamadı: ' + (err.message || 'bilinmeyen hata'), { ms: 6000 });
+    });
+  }
+
+  function notifPrefs() { var r = state.settings.reminder; return { evening: r.evening !== false, quote: r.quote !== false }; }
+  // Öğlen sözü / akşam hatırlatıcısı tercihini sunucudaki kayda yazar.
+  function updatePrefs(which, on) {
+    var r = state.settings.reminder;
+    r[which] = on; save();
+    if (!pushSupported()) return;
+    reminderUi.busy = true; renderSettings();
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      if (!sub) throw new Error('Bu cihazda bildirim aboneliği bulunamadı. Bildirimleri kapatıp yeniden aç.');
+      return api('subscribe', { subscription: sub.toJSON(), prefs: notifPrefs() });
+    }).then(function () {
+      reminderUi.busy = false;
+      setReminderStatus(which === 'quote' ? (on ? 'Günün sözü her öğlen 12:00\'de gelecek. ✨' : 'Günün sözü bildirimi kapandı.') : (on ? 'Akşam 21:00 hatırlatıcısı açık. 🌙' : 'Akşam hatırlatıcısı kapandı.'));
+    }).catch(function (err) {
+      r[which] = !on; save(); reminderUi.busy = false;
+      setReminderStatus(err.message || 'Ayar kaydedilemedi.');
     });
   }
 

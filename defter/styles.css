@@ -828,3 +828,88 @@ body {
 
 .empty-note.rest { font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--c-work); }
 .kind-seg { margin: 0 0 12px; }
+
+/* ========== Pastel pembe palet (Aralık 2026) ========== */
+:root {
+  --bg: #FCE9EF;
+  --paper: #FFF8FA;
+  --ink: #5B2B3C;
+  --muted: #A27383;
+  --line: rgba(214, 120, 150, 0.10);
+  --rule: rgba(226, 132, 160, 0.30);
+  --margin-red: rgba(232, 120, 150, 0.55);
+  --border: rgba(214, 120, 150, 0.22);
+  --accent: #EFA3B8;
+  --accent-ink: #4E1F30;
+  --tab-ink: #4E1F30;
+  --sun: #F7C6D3;
+  --sun-soft: #FDE3EA;
+  --c-english: #F0A0B6;
+  --c-work: #F6B9A3;
+  --c-book: #D7B4E6;
+  --c-jobs: #E2B3CF;
+  --c-logo: #F3B6C6;
+  --desk-ink: #5B2B3C;
+  --shadow: 0 1px 2px rgba(150, 60, 90, 0.06), 0 10px 30px rgba(214, 120, 150, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #2A1820; --paper: #34212A; --ink: #FBE4EB; --muted: #D3A5B4;
+    --rule: rgba(240, 160, 185, 0.14); --margin-red: rgba(240, 150, 175, 0.4); --border: rgba(255, 200, 215, 0.16);
+    --accent: #F4B6C8; --accent-ink: #3A1F29; --tab-ink: #3A1F29; --sun: #F7C6D3; --sun-soft: rgba(247, 198, 211, 0.14);
+    --c-english: #F4AFC2; --c-work: #F8C3AF; --c-book: #DDBEEC; --c-jobs: #E8BED7; --c-logo: #F6C2D0; --desk-ink: #FFE9F0;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #2A1820; --paper: #34212A; --ink: #FBE4EB; --muted: #D3A5B4;
+  --rule: rgba(240, 160, 185, 0.14); --margin-red: rgba(240, 150, 175, 0.4); --border: rgba(255, 200, 215, 0.16);
+  --accent: #F4B6C8; --accent-ink: #3A1F29; --tab-ink: #3A1F29; --sun: #F7C6D3; --sun-soft: rgba(247, 198, 211, 0.14);
+  --c-english: #F4AFC2; --c-work: #F8C3AF; --c-book: #DDBEEC; --c-jobs: #E8BED7; --c-logo: #F6C2D0; --desk-ink: #FFE9F0;
+}
+
+/* masa: fotoğraf üstünde yumuşak pembe ton */
+body {
+  background-color: #F8D7E1;
+  background-image: linear-gradient(to bottom, rgba(255, 222, 232, .62), rgba(248, 200, 216, .70)), var(--sunset);
+}
+:root[data-theme="dark"] body { background-image: linear-gradient(to bottom, rgba(60, 26, 40, .62), rgba(42, 20, 30, .78)), var(--sunset); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body { background-image: linear-gradient(to bottom, rgba(60, 26, 40, .62), rgba(42, 20, 30, .78)), var(--sunset); } }
+.pager { background: rgba(255, 236, 242, .72); }
+:root[data-theme="dark"] .pager { background: rgba(52, 28, 38, .72); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pager { background: rgba(52, 28, 38, .72); } }
+.streak { background: rgba(255, 255, 255, .55); border-color: rgba(214, 120, 150, .35); }
+
+/* cilt, kapak ve süsler */
+.notebook {
+  background-color: #F2B8C8;
+  background-image: radial-gradient(circle at 28% 16%, rgba(255,255,255,.35), transparent 55%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.08) 0 1px, transparent 1px 3px);
+  box-shadow: 0 2px 0 #E19AAE, 0 18px 40px rgba(190, 90, 120, .22), inset 0 0 0 1px rgba(255,255,255,.25);
+}
+.cover { background-image: linear-gradient(to bottom, rgba(255, 210, 225, .35), rgba(240, 170, 195, .55)), var(--sunset); }
+.cover-plate { background: rgba(255, 248, 250, .95); color: #C2587A; box-shadow: 0 4px 14px rgba(150,60,90,.25), inset 0 0 0 2px #F6C9D6, inset 0 0 0 6px #FFF8FA, inset 0 0 0 7px #EBA6BB; }
+.cover-hint { color: #FFF3F7; }
+.rings span { background: linear-gradient(to bottom, #FFFFFF, #F3CBD6 45%, #D99AAE 70%, #FBE6EC); }
+.rings span::after { background: #B9677F; opacity: .45; }
+.book-wrap::after { background: repeating-linear-gradient(to right, #FFF8FA 0 1px, #F1D2DB 1px 2px); }
+.dogear { background: linear-gradient(315deg, #F2B8C8 0 48%, color-mix(in srgb, var(--paper) 70%, var(--accent) 30%) 50%, var(--paper) 75%); }
+.quote-mark { color: #E48AA5; }
+.empty-note.rest { color: #D0708F; }
+.deco .r1 { fill: #F0A7BC; }
+.deco .r2 { fill: #DC849F; }
+.sub-switch { display: flex; margin-left: 14px; }
+
+/* masa fotoğrafı ayrı, sabit bir katmanda: kaydırma ve sayfa çevirme sırasında yeniden çizilmez */
+body { background-image: none !important; background-color: #F8D7E1; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(to bottom, rgba(255, 222, 232, .62), rgba(248, 200, 216, .70)), var(--sunset);
+  background-size: cover; background-position: center 30%; background-repeat: no-repeat;
+  transform: translateZ(0);
+}
+:root[data-theme="dark"] body { background-color: #2A1820; }
+:root[data-theme="dark"] body::before { background-image: linear-gradient(to bottom, rgba(60, 26, 40, .62), rgba(42, 20, 30, .78)), var(--sunset); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body { background-color: #2A1820; }
+  :root:not([data-theme="light"]) body::before { background-image: linear-gradient(to bottom, rgba(60, 26, 40, .62), rgba(42, 20, 30, .78)), var(--sunset); }
+}

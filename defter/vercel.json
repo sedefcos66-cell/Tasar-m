@@ -1,6 +1,7 @@
 {
   "crons": [
-    { "path": "/api/send-reminder", "schedule": "0 18 * * *" }
+    { "path": "/api/send-reminder", "schedule": "0 18 * * *" },
+    { "path": "/api/send-quote", "schedule": "0 9 * * *" }
   ],
   "headers": [
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
