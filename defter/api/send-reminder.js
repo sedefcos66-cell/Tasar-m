@@ -9,6 +9,7 @@ export default handle(async (req) => {
   for (const raw of Object.values(all)) {
     const sub = parseSub(raw);
     if (!sub) continue;
+    if (sub.prefs && sub.prefs.evening === false) continue;
     const r = await sendTo(sub, { ...msg, url: './?bugun=1' });
     if (r.ok) sent++; else if (r.removed) removed++; else failed++;
   }

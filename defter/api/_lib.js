@@ -50,12 +50,20 @@ export function parseSub(v) {
   return v;
 }
 
-export async function saveSubscription(sub) {
+// prefs: { evening: akşam 21:00 hatırlatıcısı, quote: öğlen 12:00 günün sözü }. Eski kayıtlarda yoksa ikisi de açık sayılır.
+export function cleanPrefs(p, old) {
+  const base = { evening: true, quote: true, ...(old || {}) };
+  if (p && typeof p.evening === 'boolean') base.evening = p.evening;
+  if (p && typeof p.quote === 'boolean') base.quote = p.quote;
+  return base;
+}
+
+export async function saveSubscription(sub, prefs) {
   const db = store();
   const id = idOf(sub.endpoint);
-  const existing = await db.hget(SUBS_KEY, id);
+  const existing = parseSub(await db.hget(SUBS_KEY, id));
   if (!existing && (await db.hlen(SUBS_KEY)) >= MAX_SUBS) throw new HttpError(429, 'Çok fazla cihaz kayıtlı.');
-  await db.hset(SUBS_KEY, { [id]: JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys }) });
+  await db.hset(SUBS_KEY, { [id]: JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys, prefs: cleanPrefs(prefs, existing && existing.prefs) }) });
 }
 
 // Bir aboneliğe bildirim gönderir. Abonelik artık geçersizse (404/410) siler.

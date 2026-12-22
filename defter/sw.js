@@ -1,7 +1,7 @@
 /* Defterim service worker: çevrimdışı çalışma + akşam bildirimi */
-var CACHE = 'defterim-v3';
+var CACHE = 'defterim-v4';
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'img/gun-batimi.jpg', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/bildirim-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
@@ -44,7 +44,7 @@ self.addEventListener('push', function (e) {
   var title = data.title || 'Bugün neler yaptın?';
   e.waitUntil(self.registration.showNotification(title, {
     body: data.body || 'Defterine bir göz at, tek bir madde bile sayılır.',
-    icon: 'icons/icon-192.png',
+    icon: 'icons/bildirim-192.png',
     badge: 'icons/badge-96.png',
     tag: data.tag || 'defterim-aksam',
     renotify: true,
