@@ -1,6 +1,6 @@
 {
   "crons": [
-    { "path": "/api/send-reminder", "schedule": "0 18 * * *" },
+    { "path": "/api/send-morning", "schedule": "0 6 * * *" },
     { "path": "/api/send-quote", "schedule": "0 9 * * *" }
   ],
   "headers": [

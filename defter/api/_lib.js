@@ -52,9 +52,9 @@ export function parseSub(v) {
 
 // prefs: { evening: akşam 21:00 hatırlatıcısı, quote: öğlen 12:00 günün sözü }. Eski kayıtlarda yoksa ikisi de açık sayılır.
 export function cleanPrefs(p, old) {
-  const base = { evening: true, quote: true, ...(old || {}) };
-  if (p && typeof p.evening === 'boolean') base.evening = p.evening;
-  if (p && typeof p.quote === 'boolean') base.quote = p.quote;
+  // morning: 09:00 motivasyon sözü, quote: 12:00 günün düşünürü, evening: eski 21:00 hatırlatıcısı (artık zamanlanmıyor)
+  const base = { morning: true, evening: true, quote: true, ...(old || {}) };
+  for (const k of ['morning', 'evening', 'quote']) if (p && typeof p[k] === 'boolean') base[k] = p[k];
   return base;
 }
 
