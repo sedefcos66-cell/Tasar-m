@@ -1,7 +1,7 @@
 {
-  "name": "Defterim – Günlük çalışma defteri",
+  "name": "Defterim – Günün düşünürü",
   "short_name": "Defterim",
-  "description": "İngilizce, iş başvurusu, logo ve kitap için sade bir günlük çalışma defteri.",
+  "description": "Her gün bir düşünür: portresi, sözü ve kısa felsefe özeti. Sabah ve öğlen motivasyon bildirimi.",
   "lang": "tr",
   "start_url": "./?kaynak=anaekran",
   "scope": "./",

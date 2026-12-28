@@ -902,3 +902,47 @@ body::before {
 .deco .r1 { fill: #F7BCCD; }
 .deco .r2 { fill: #EDA2B8; }
 .sub-switch { display: flex; margin-left: 14px; }
+
+/* ========== Günün düşünürü (ana ekran) ========== */
+.felsefe, .defter-bar { display: none; }
+body.mode-felsefe .felsefe { display: block; }
+body.mode-felsefe .pager, body.mode-felsefe .desk, body.mode-felsefe #streak { display: none; }
+body.mode-defter .defter-bar { display: flex; }
+.defter-bar { align-items: center; justify-content: space-between; gap: 12px; max-width: 1100px; margin: 0 auto; padding: 4px 16px 8px; }
+.defter-bar span { font-family: var(--serif); font-style: italic; color: var(--muted); }
+
+.felsefe { max-width: 560px; margin: 0 auto; padding: 4px 16px 48px; }
+.f-day { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 16px; }
+.f-nav { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border); background: rgba(255,255,255,.7); color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; }
+.f-date { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.f-date span { font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--ink); }
+.f-date small { font-size: 14px; color: var(--muted); }
+.f-date .link-btn { font-size: 14px; }
+
+.felsefe .card { background: var(--paper); border: 1px solid var(--border); border-radius: 24px; box-shadow: var(--shadow); }
+.f-card { text-align: center; padding: 28px 22px 26px; margin-bottom: 14px; }
+.f-portre { position: relative; width: 132px; height: 132px; margin: 0 auto 14px; border-radius: 50%; overflow: hidden;
+  background: linear-gradient(135deg, #FBD3DE, #E6DDF8); box-shadow: 0 0 0 6px #FFF0F5, 0 0 0 7px var(--border); display: grid; place-items: center; }
+.f-portre span { font-family: var(--serif); font-size: 44px; color: #B57A92; }
+.f-portre img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; animation: fadeIn .5s ease; }
+.f-portre.has-img span { visibility: hidden; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.f-ad { font-family: var(--serif); font-weight: 600; font-size: 30px; margin: 0; color: var(--ink); }
+.f-meta { margin: 4px 0 10px; font-size: 15px; color: var(--muted); }
+.f-akim { display: inline-block; padding: 4px 12px; border-radius: 999px; background: #EFE8FB; color: #6E5A99; font-size: 14px; }
+.f-soz { margin: 22px 0 0; padding: 0; }
+.f-soz p { font-family: var(--serif); font-style: italic; font-size: 22px; line-height: 1.45; margin: 0; color: var(--ink); }
+.f-soz cite { display: block; margin-top: 10px; font-style: normal; font-size: 14px; color: var(--muted); }
+.f-box { padding: 18px 20px; margin-bottom: 14px; text-align: left; }
+.f-box h2 { margin: 0 0 6px; font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 19px; color: #C9708F; }
+.f-box p { margin: 0; font-size: 16px; line-height: 1.65; color: var(--ink); }
+.f-bugun { background: linear-gradient(135deg, #FFF4EC, #FFF0F5) !important; }
+.f-bugun h2 { color: #D9896A; }
+.felsefe .invite { margin-top: 4px; }
+.set-details { margin-top: 12px; }
+.set-details summary { cursor: pointer; color: var(--muted); padding: 8px 0; min-height: 44px; display: flex; align-items: center; }
+:root[data-theme="dark"] .f-nav { background: rgba(70, 54, 63, .7); }
+:root[data-theme="dark"] .f-bugun { background: var(--paper) !important; }
+:root[data-theme="dark"] .f-akim { background: rgba(211, 198, 244, .18); color: #E4DBFA; }
+:root[data-theme="dark"] .f-portre { box-shadow: 0 0 0 6px rgba(255,255,255,.06), 0 0 0 7px var(--border); }
+@media (min-width: 900px) { .felsefe { padding-top: 16px; } .f-soz p { font-size: 24px; } }

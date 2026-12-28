@@ -96,7 +96,7 @@
     SECTIONS.forEach(function (s) { sections[s.id] = { hidden: !!s.retired, defaults: s.defaults.slice(), sat: s.sat.slice(), sun: s.sun.slice() }; });
     return {
       version: DATA_VERSION,
-      settings: { theme: 'light', snow: true, metaAds: true, workLayout: true, lightLook: true, sections: sections, reminder: { enabled: false, inviteDismissed: false } },
+      settings: { theme: 'light', snow: true, metaAds: true, workLayout: true, lightLook: true, sections: sections, reminder: { enabled: false, inviteDismissed: false, morning: true, quote: true } },
       days: {}
     };
   }
@@ -539,19 +539,9 @@
     return out;
   }
 
-  function inviteHtml() {
-    var r = state.settings.reminder;
-    if (r.enabled || r.inviteDismissed) return '';
-    var ios = isIOS() && !isStandalone();
-    return '<div class="invite" id="invite"><span class="moon" aria-hidden="true">🌙</span><div>' +
-      '<strong>Bildirim ister misin?</strong>' +
-      (ios
-        ? '<p>Her öğlen 12:00\'de günün sözünü, akşam 21:00\'de de nazik bir “Bugün neler yaptın?” hatırlatıcısı gönderebilirim. iPhone\'da bunun için önce defteri ana ekrana eklemen gerekiyor (Paylaş → Ana Ekrana Ekle). Sonra defteri oradan açıp Ayarlar\'dan açabilirsin.</p>' +
-          '<div class="invite-actions"><button class="btn primary" data-act="invite-ics">Takvimime ekle</button><button class="btn ghost" data-act="invite-no">Tamam</button></div>'
-        : '<p>Her öğlen 12:00\'de günün sözünü, akşam 21:00\'de de nazik bir “Bugün neler yaptın?” hatırlatıcısı gönderebilirim. İstediğin zaman Ayarlar\'dan kapatabilirsin.</p>' +
-          '<div class="invite-actions"><button class="btn primary" data-act="invite-yes">Aç</button><button class="btn ghost" data-act="invite-no">Şimdi değil</button></div>') +
-      '</div></div>';
-  }
+  // Bildirim daveti artık ana ekranda (günün düşünürü); eski defter sayfasında gösterilmez.
+  function inviteHtml() { return ''; }
+
 
   function renderDay(k) {
     var day = peekDay(k);
@@ -1068,6 +1058,7 @@
   document.getElementById('todayBtn').addEventListener('click', goToday);
 
   document.addEventListener('keydown', function (e) {
+    if (document.body.classList.contains('mode-felsefe')) return;
     if (document.querySelector('dialog[open]')) return;
     var tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
@@ -1509,6 +1500,7 @@
       var wasToday = current.type === 'day' && current.key === lastToday;
       lastToday = t;
       if (wasToday) current = { type: 'day', key: t };
+      if (felsefeKey === lastToday) { felsefeKey = t; if (mode === 'felsefe') renderFelsefe(); }
       if (!document.querySelector('.page :focus')) render();
     }
   }
@@ -1533,7 +1525,10 @@
     html += '<section class="set-group"><h3>Kış havası</h3>' +
       '<label class="switch"><input type="checkbox" data-set="snow"' + (st.snow !== false ? ' checked' : '') + '><span class="track"></span><span>Beklerken kar yağsın</span></label>' +
       '<p class="set-help">Defter açık dururken kutuların üstünde kar birikir; dokununca silkelenip dökülür.</p></section>';
-    html += '<section class="set-group"><h3>Bölümler ve varsayılan listeler</h3>' +
+    html += '<section class="set-group"><h3>Eski defterim</h3>' +
+      '<p class="set-help">Yapılacaklar defterin ve bütün eski kayıtların burada duruyor; hiçbiri silinmedi.</p>' +
+      '<div class="btn-row"><button class="btn" data-set="open-defter">📒 Eski defterimi aç</button></div>' +
+      '<details class="set-details"><summary>Defterin bölümleri ve listeleri</summary>' +
       '<p class="set-help">Yeni günler bu listelerle açılır. Hafta içi, cumartesi ve pazar için ayrı liste var. Daha önce işaretleme yaptığın günler değişmez.</p>' +
       '<div class="seg kind-seg" role="radiogroup" aria-label="Hangi günün listesi">' + KINDS.map(function (o) {
         return '<button role="radio" data-set="kind" data-val="' + o[0] + '" aria-checked="' + (setKind === o[0]) + '">' + o[1] + '</button>';
@@ -1552,7 +1547,7 @@
         '<button class="link-btn" data-set="def-reset">İlk haline döndür</button>' +
         '</div>';
     });
-    html += '</section>';
+    html += '</details></section>';
 
     // Hatırlatıcı
     var r = st.reminder;
@@ -1560,21 +1555,21 @@
       '<label class="switch"><input type="checkbox" data-set="reminder"' + (r.enabled ? ' checked' : '') + (reminderUi.busy ? ' disabled' : '') + '><span class="track"></span>' +
       '<span>Telefonuma bildirim gönder</span></label>';
     if (r.enabled) {
-      html += '<label class="switch sub-switch"><input type="checkbox" data-set="pref-quote"' + (r.quote !== false ? ' checked' : '') + (reminderUi.busy ? ' disabled' : '') + '><span class="track"></span><span>Öğlen 12:00 günün sözü ✨</span></label>' +
-        '<label class="switch sub-switch"><input type="checkbox" data-set="pref-evening"' + (r.evening !== false ? ' checked' : '') + (reminderUi.busy ? ' disabled' : '') + '><span class="track"></span><span>Akşam 21:00 hatırlatıcısı 🌙</span></label>';
+      html += '<label class="switch sub-switch"><input type="checkbox" data-set="pref-morning"' + (r.morning !== false ? ' checked' : '') + (reminderUi.busy ? ' disabled' : '') + '><span class="track"></span><span>Sabah 09:00 motivasyon sözü ☀️</span></label>' +
+        '<label class="switch sub-switch"><input type="checkbox" data-set="pref-quote"' + (r.quote !== false ? ' checked' : '') + (reminderUi.busy ? ' disabled' : '') + '><span class="track"></span><span>Öğlen 12:00 günün düşünürü ✨</span></label>';
     }
     if (reminderUi.explain && !r.enabled) {
       var ios = isIOS() && !isStandalone();
       html += '<div class="explain">' + (ios
         ? '<p>iPhone\'da web bildirimleri yalnızca defter ana ekrana eklendiğinde çalışır (iOS 16.4 ve sonrası). Safari\'de Paylaş düğmesine dokunup <b>Ana Ekrana Ekle</b>\'yi seç, sonra defteri ana ekrandaki simgeden açıp burayı tekrar dene. O zamana kadar “Takvimime ekle” yedeğini kullanabilirsin.</p>' +
           '<div class="btn-row"><button class="btn ghost" data-set="explain-no">Tamam</button></div>'
-        : '<p>Her akşam 21:00\'de (Türkiye saati) “Bugün neler yaptın?” gibi kısa ve nazik bir bildirim gelir. Dokununca defterin bugünün sayfasında açılır. “Aç” dersen tarayıcın bildirim izni isteyecek.</p>' +
+        : '<p>Her sabah 09:00\'da bir motivasyon sözü, öğlen 12:00\'de günün düşünürü gelir (Türkiye saati). Dokununca uygulama bugünün düşünürüyle açılır. “Aç” dersen tarayıcın bildirim izni isteyecek.</p>' +
           '<div class="btn-row"><button class="btn primary" data-set="explain-yes">Aç</button><button class="btn ghost" data-set="explain-no">Vazgeç</button></div>') +
         '</div>';
     }
     if (r.enabled) html += '<div class="btn-row"><button class="btn" data-set="test-push"' + (reminderUi.busy ? ' disabled' : '') + '>🔔 Test bildirimi gönder</button></div>';
     if (reminderUi.status) html += '<p class="status-line" role="status">' + esc(reminderUi.status) + '</p>';
-    html += '<p class="set-help" style="margin-top:12px">Bildirim çalışmazsa yedek yol: her gün 21:00\'de tekrarlayan bir takvim hatırlatıcısı indir.</p>' +
+    html += '<p class="set-help" style="margin-top:12px">Bildirim çalışmazsa yedek yol: her sabah 09:00\'da tekrarlayan bir takvim hatırlatıcısı indir.</p>' +
       '<button class="btn" data-set="ics">📅 Takvimime ekle</button></section>';
 
     // Yedek
@@ -1583,7 +1578,7 @@
       '<div class="btn-row"><button class="btn" data-set="export">⬇️ Yedeği indir</button>' +
       '<label class="btn" tabindex="0">⬆️ Yedeği yükle<input type="file" accept="application/json,.json" data-set="import" hidden></label></div></section>';
 
-    html += '<p class="set-help" style="text-align:center">Defterim · verilerin sadece bu cihazda</p>';
+    html += '<p class="set-help" style="text-align:center">Defterim · kayıtların sadece bu cihazda</p>';
     settingsBody.innerHTML = html;
   }
 
@@ -1616,6 +1611,8 @@
       reminderUi.explain = false; renderSettings();
     } else if (a === 'test-push') {
       sendTestPush();
+    } else if (a === 'open-defter') {
+      settingsDlg.close(); setMode('defter');
     } else if (a === 'ics') {
       downloadIcs();
     } else if (a === 'export') {
@@ -1635,8 +1632,8 @@
     } else if (a === 'def-rename') {
       var v = t.value.trim();
       if (v) { secCfg(t)[setKind][Number(t.dataset.i)] = v; save(); } else renderSettings();
-    } else if (a === 'pref-quote' || a === 'pref-evening') {
-      updatePrefs(a === 'pref-quote' ? 'quote' : 'evening', t.checked);
+    } else if (a === 'pref-quote' || a === 'pref-morning') {
+      updatePrefs(a === 'pref-quote' ? 'quote' : 'morning', t.checked);
     } else if (a === 'reminder') {
       if (t.checked) { t.checked = false; reminderUi.explain = true; renderSettings(); }
       else disableReminder();
@@ -1703,7 +1700,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Takvim (.ics) – her gün 21:00 Türkiye saati
+  // Takvim (.ics) – her gün 09:00 Türkiye saati
   // ---------------------------------------------------------------------------
   function downloadIcs() {
     var url = location.origin + location.pathname.replace(/index\.html$/, '');
@@ -1714,13 +1711,13 @@
       'BEGIN:VTIMEZONE', 'TZID:Europe/Istanbul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
       'TZOFFSETFROM:+0300', 'TZOFFSETTO:+0300', 'TZNAME:+03', 'END:STANDARD', 'END:VTIMEZONE',
       'BEGIN:VEVENT', 'UID:defterim-aksam-hatirlatici@defterim', 'DTSTAMP:' + stamp,
-      'DTSTART;TZID=Europe/Istanbul:' + start + 'T210000',
-      'DTEND;TZID=Europe/Istanbul:' + start + 'T211000',
+      'DTSTART;TZID=Europe/Istanbul:' + start + 'T090000',
+      'DTEND;TZID=Europe/Istanbul:' + start + 'T091000',
       'RRULE:FREQ=DAILY',
-      'SUMMARY:📒 Bugün neler yaptın?',
-      'DESCRIPTION:Defterine bir göz at\\, tek bir madde bile sayılır.\\n' + url,
+      'SUMMARY:☀️ Günün düşünürü',
+      'DESCRIPTION:Bugünün sözü ve düşünürü seni bekliyor.\\n' + url,
       'URL:' + url,
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Bugün neler yaptın?', 'TRIGGER:PT0M', 'END:VALARM',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Günün düşünürü', 'TRIGGER:PT0M', 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR'
     ].join('\r\n');
     download('defterim-hatirlatici.ics', ics, 'text/calendar;charset=utf-8');
@@ -1785,7 +1782,7 @@
       return api('subscribe', { subscription: sub.toJSON(), prefs: notifPrefs() });
     }).then(function () {
       state.settings.reminder.enabled = true; state.settings.reminder.inviteDismissed = true; save();
-      reminderUi.busy = false; setReminderStatus('Hazır! Öğlen 12:00\'de günün sözü, akşam 21:00\'de hatırlatıcı gelecek. ✨');
+      reminderUi.busy = false; setReminderStatus('Hazır! Sabah 09:00\'da motivasyon sözü, öğlen 12:00\'de günün düşünürü gelecek. ✨');
       toast('Bildirimler açıldı. ✨', { sun: true });
     }).catch(function (err) {
       reminderUi.busy = false;
@@ -1794,7 +1791,7 @@
     });
   }
 
-  function notifPrefs() { var r = state.settings.reminder; return { evening: r.evening !== false, quote: r.quote !== false }; }
+  function notifPrefs() { var r = state.settings.reminder; return { morning: r.morning !== false, quote: r.quote !== false, evening: false }; }
   // Öğlen sözü / akşam hatırlatıcısı tercihini sunucudaki kayda yazar.
   function updatePrefs(which, on) {
     var r = state.settings.reminder;
@@ -1806,7 +1803,7 @@
       return api('subscribe', { subscription: sub.toJSON(), prefs: notifPrefs() });
     }).then(function () {
       reminderUi.busy = false;
-      setReminderStatus(which === 'quote' ? (on ? 'Günün sözü her öğlen 12:00\'de gelecek. ✨' : 'Günün sözü bildirimi kapandı.') : (on ? 'Akşam 21:00 hatırlatıcısı açık. 🌙' : 'Akşam hatırlatıcısı kapandı.'));
+      setReminderStatus(which === 'quote' ? (on ? 'Günün düşünürü her öğlen 12:00\'de gelecek. ✨' : 'Öğlen bildirimi kapandı.') : (on ? 'Sabah 09:00 motivasyon sözü açık. ☀️' : 'Sabah bildirimi kapandı.'));
     }).catch(function (err) {
       r[which] = !on; save(); reminderUi.busy = false;
       setReminderStatus(err.message || 'Ayar kaydedilemedi.');
@@ -1839,12 +1836,130 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Günün düşünürü (ana ekran). Eski defter Ayarlar > Eski defterim'den açılır.
+  // ---------------------------------------------------------------------------
+  var DUS = window.DUSUNURLER || [];
+  var felsefeEl = document.getElementById('felsefe');
+  var felsefeKey = todayKey();
+  var mode = 'felsefe';
+  var AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  var GUNLER = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+
+  // Sunucudaki gununDusunuru() ile aynı hesap: aynı gün, aynı düşünür ve söz.
+  function gunun(k) {
+    var n = dayNumber(k), L = DUS.length;
+    var t = DUS[((n % L) + L) % L];
+    return { dusunur: t, soz: t.sozler[Math.floor(n / L) % t.sozler.length] };
+  }
+  function initials(ad) { return ad.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toLocaleUpperCase('tr-TR'); }
+
+  // Portreler Vikipedi'den gelir; bulunamazsa baş harfli pastel bir daire kalır.
+  var PORTRE_KEY = 'defterim-portreler';
+  var portreler = {};
+  try { portreler = JSON.parse(localStorage.getItem(PORTRE_KEY) || '{}') || {}; } catch (e) { portreler = {}; }
+  function portreYukle(t) {
+    if (portreler[t.id]) return Promise.resolve(portreler[t.id]);
+    if (!window.fetch || location.protocol === 'file:') return Promise.resolve(null);
+    return fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t.wiki))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var src = j && j.thumbnail && j.thumbnail.source;
+        if (!src) return null;
+        src = src.replace(/\/(\d+)px-/, '/400px-');
+        portreler[t.id] = src;
+        try { localStorage.setItem(PORTRE_KEY, JSON.stringify(portreler)); } catch (e) {}
+        return src;
+      }).catch(function () { return null; });
+  }
+
+  function felsefeInviteHtml() {
+    var r = state.settings.reminder;
+    if (r.enabled || r.felsefeInvite) return '';
+    var ios = isIOS() && !isStandalone();
+    return '<div class="invite card" id="finvite"><span class="moon" aria-hidden="true">☀️</span><div>' +
+      '<strong>Her gün iki küçük bildirim ister misin?</strong>' +
+      '<p>Sabah 09:00\'da bir motivasyon sözü, öğlen 12:00\'de günün düşünürü.' +
+      (ios ? ' iPhone\'da bunun için önce uygulamayı ana ekrana eklemen gerekiyor (Paylaş → Ana Ekrana Ekle).' : ' İstediğin zaman Ayarlar\'dan kapatabilirsin.') + '</p>' +
+      '<div class="invite-actions">' + (ios ? '' : '<button class="btn primary" data-f="invite-yes">Aç</button>') +
+      '<button class="btn ghost" data-f="invite-no">' + (ios ? 'Tamam' : 'Şimdi değil') + '</button></div></div></div>';
+  }
+
+  function renderFelsefe() {
+    if (!DUS.length) { felsefeEl.innerHTML = ''; return; }
+    var k = felsefeKey, g = gunun(k), t = g.dusunur, d = parseKey(k);
+    var isToday = k === todayKey();
+    var dateLabel = d.getDate() + ' ' + AYLAR[d.getMonth()] + ', ' + GUNLER[dow(k)];
+    var src = portreler[t.id];
+    felsefeEl.innerHTML =
+      '<div class="f-day">' +
+        '<button class="f-nav" data-f="prev" aria-label="Önceki gün">‹</button>' +
+        '<div class="f-date"><span>' + (isToday ? 'Bugün' : esc(dateLabel)) + '</span>' + (isToday ? '<small>' + esc(dateLabel) + '</small>' : '<button class="link-btn" data-f="today">Bugüne dön</button>') + '</div>' +
+        '<button class="f-nav" data-f="next" aria-label="Sonraki gün">›</button>' +
+      '</div>' +
+      '<article class="f-card card" data-id="' + t.id + '">' +
+        '<div class="f-portre' + (src ? ' has-img' : '') + '" aria-hidden="true"><span>' + esc(initials(t.ad)) + '</span>' +
+          (src ? '<img src="' + esc(src) + '" alt="" referrerpolicy="no-referrer">' : '') + '</div>' +
+        '<h1 class="f-ad">' + esc(t.ad) + '</h1>' +
+        '<p class="f-meta">' + esc(t.yillar) + ' · ' + esc(t.yer) + '</p>' +
+        '<span class="f-akim">' + esc(t.akim) + '</span>' +
+        '<blockquote class="f-soz"><p>“' + esc(g.soz[0]) + '”</p><cite>' + esc(g.soz[1]) + '</cite></blockquote>' +
+      '</article>' +
+      '<section class="f-box card"><h2>Kısaca</h2><p>' + esc(t.ozet) + '</p></section>' +
+      '<section class="f-box f-bugun card"><h2>Bugün için</h2><p>' + esc(t.bugun) + '</p></section>' +
+      felsefeInviteHtml();
+    var img = felsefeEl.querySelector('.f-portre img');
+    if (img) img.addEventListener('error', function () { delete portreler[t.id]; img.remove(); img.parentNode && img.parentNode.classList.remove('has-img'); });
+    if (!src) portreYukle(t).then(function (u) {
+      if (!u || felsefeKey !== k) return;
+      var box = felsefeEl.querySelector('.f-portre');
+      if (!box) return;
+      var im = new Image(); im.alt = ''; im.referrerPolicy = 'no-referrer';
+      im.onload = function () { box.appendChild(im); box.classList.add('has-img'); };
+      im.src = u;
+    });
+    felsefeEl.querySelectorAll('.card').forEach(function (c) { snowAttach(c); });
+  }
+
+  function setMode(m) {
+    mode = m;
+    try { sessionStorage.setItem('defterim-mod', m); } catch (e) {}
+    document.body.classList.toggle('mode-defter', m === 'defter');
+    document.body.classList.toggle('mode-felsefe', m === 'felsefe');
+    if (m === 'felsefe') renderFelsefe(); else { render({ enter: true }); }
+    window.scrollTo(0, 0);
+  }
+  function felsefeGo(n) { felsefeKey = addDays(felsefeKey, n); renderFelsefe(); }
+
+  felsefeEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-f]'); if (!b) return;
+    var a = b.dataset.f;
+    if (a === 'prev') felsefeGo(-1);
+    else if (a === 'next') felsefeGo(1);
+    else if (a === 'today') { felsefeKey = todayKey(); renderFelsefe(); }
+    else if (a === 'invite-yes') { state.settings.reminder.felsefeInvite = true; save(); enableReminder().then(renderFelsefe); }
+    else if (a === 'invite-no') { state.settings.reminder.felsefeInvite = true; save(); renderFelsefe(); toast('Tamam! İstersen Ayarlar\'dan açabilirsin.'); }
+  });
+  // Kaydırarak gün değiştirme (telefonda)
+  var fx = null, fy = null;
+  felsefeEl.addEventListener('touchstart', function (e) { fx = e.touches[0].clientX; fy = e.touches[0].clientY; }, { passive: true });
+  felsefeEl.addEventListener('touchend', function (e) {
+    if (fx === null) return;
+    var dx = e.changedTouches[0].clientX - fx, dy = e.changedTouches[0].clientY - fy; fx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) felsefeGo(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  document.addEventListener('keydown', function (e) {
+    if (mode !== 'felsefe' || settingsDlg.open || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
+    if (e.key === 'ArrowLeft') felsefeGo(-1); else if (e.key === 'ArrowRight') felsefeGo(1);
+  });
+  document.getElementById('backFelsefe').addEventListener('click', function () { setMode('felsefe'); });
+
+  // ---------------------------------------------------------------------------
   // Service worker (çevrimdışı çalışma ve bildirimler)
   // ---------------------------------------------------------------------------
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('SW kaydı başarısız', e); });
     navigator.serviceWorker.addEventListener('message', function (e) {
-      if (e.data && e.data.type === 'go-today') { if (settingsDlg.open) settingsDlg.close(); goToday(); }
+      if (e.data && e.data.type === 'go-today') { if (settingsDlg.open) settingsDlg.close(); felsefeKey = todayKey(); setMode('felsefe'); }
     });
   }
 
@@ -1854,12 +1969,16 @@
   applyTheme();
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   render({ enter: true });
-  openCover();
+  var startMode = 'felsefe';
+  try { if (sessionStorage.getItem('defterim-mod') === 'defter' && !/[?&]bugun=1/.test(location.search)) startMode = 'defter'; } catch (e) {}
+  setMode(startMode);
+  var coverEl = document.getElementById('cover'); if (coverEl) coverEl.remove();
   document.querySelectorAll('.pager .nav-btn, .pager .today-btn').forEach(function (b) { snowAttach(b); });
 
   // Test ve hata ayıklama için küçük bir kapı
   window.__defter = {
     get state() { return state; }, summaryText: summaryText, weekStats: weekStats,
-    go: function (type, key) { go({ type: type, key: key }); }, streak: streak, migrate: migrate
+    go: function (type, key) { go({ type: type, key: key }); }, streak: streak, migrate: migrate,
+    setMode: setMode, gunun: gunun
   };
 })();
